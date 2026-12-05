@@ -19,6 +19,7 @@ import education.mahmoud.quranyapp.datalayer.local.room.BookmarkItem
 import education.mahmoud.quranyapp.feature.ayahs_search.ShowSearchResults
 import education.mahmoud.quranyapp.feature.download.DownloadActivity
 import education.mahmoud.quranyapp.feature.gotoscreen.compose.GoToActions
+import education.mahmoud.quranyapp.feature.integration.IntegrationRouterActivity
 import education.mahmoud.quranyapp.feature.gotoscreen.compose.GoToDialog
 import education.mahmoud.quranyapp.feature.home_Activity.compose.HomeActions
 import education.mahmoud.quranyapp.feature.home_Activity.compose.HomeScreen
@@ -52,6 +53,8 @@ class HomeActivity : AppCompatActivity() {
     /** open the memorization test once the splash is gone (launched from the points screen) */
     private var pendingMemorizationTest = false
 
+    private var pendingSearchQuery: String? = null
+
     private val binding by viewBinding(ActivityHomeBinding::inflate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +70,7 @@ class HomeActivity : AppCompatActivity() {
 
         setupCompose()
         pendingMemorizationTest = intent.wantsMemorizationTest()
+        pendingSearchQuery = intent.getStringExtra(IntegrationRouterActivity.EXTRA_INTEGRATION_SEARCH_QUERY)
     }
 
     /** ScoreActivity's "start a memorization test" brings this activity back with an extra. */
@@ -133,6 +137,10 @@ class HomeActivity : AppCompatActivity() {
             pendingMemorizationTest = false
             openMemorizationTest()
         }
+        pendingSearchQuery?.let { query ->
+            pendingSearchQuery = null
+            openSearch(query)
+        }
         StoreReview.maybeAsk(this)
     }
 
@@ -156,9 +164,9 @@ class HomeActivity : AppCompatActivity() {
             .commit()
     }
 
-    private fun openSearch() {
+    private fun openSearch(initialQuery: String? = null) {
         supportFragmentManager.beginTransaction()
-            .add(R.id.mainContainer, ShowSearchResults())
+            .add(R.id.mainContainer, ShowSearchResults.withInitialQuery(initialQuery))
             .addToBackStack(null)
             .commit()
     }

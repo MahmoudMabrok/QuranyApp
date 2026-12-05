@@ -75,8 +75,14 @@ class ShowSearchResults : BaseFragment() {
         editWatcher()
         setClickListeners()
         defaultState()
-        searchBinding.edSearch.requestFocus()
-        KeyboardHelper.showKeyboard(searchBinding.edSearch)
+        val initial = arguments?.getString(ARG_INITIAL_QUERY)
+        if (!initial.isNullOrBlank()) {
+            searchBinding.edSearch.setText(initial)
+            doSearch(initial)
+        } else {
+            searchBinding.edSearch.requestFocus()
+            KeyboardHelper.showKeyboard(searchBinding.edSearch)
+        }
     }
 
     override fun setClickListeners() {
@@ -242,9 +248,16 @@ class ShowSearchResults : BaseFragment() {
     }
 
     companion object {
+        const val ARG_INITIAL_QUERY = "initial_query"
         private const val TAG = "ShowSearchResults"
         private const val RC_STORAGE = 10002
         private const val SEARCH_DEBOUNCE_MS = 250L
+
+        fun withInitialQuery(query: String?): ShowSearchResults = ShowSearchResults().apply {
+            if (!query.isNullOrBlank()) {
+                arguments = Bundle().apply { putString(ARG_INITIAL_QUERY, query) }
+            }
+        }
     }
 
     override fun onDestroyView() {

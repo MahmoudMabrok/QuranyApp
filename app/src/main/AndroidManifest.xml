@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-sdk tools:overrideLibrary="androidx.appfunctions" />
+
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
@@ -63,6 +65,48 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
+        <activity
+            android:name=".feature.integration.IntegrationRouterActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="qurany" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="education.mahmoud.quranyapp.action.OPEN_AYAH" />
+                <action android:name="education.mahmoud.quranyapp.action.OPEN_SURAH" />
+                <action android:name="education.mahmoud.quranyapp.action.SEARCH_QURAN" />
+                <action android:name="education.mahmoud.quranyapp.action.CONTINUE_READING" />
+                <action android:name="education.mahmoud.quranyapp.action.PLAY_RECITATION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".feature.integration.appfunctions.QuranyAppFunctionService"
+            android:enabled="@bool/enable_app_functions"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="qurany_app_function_service.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+
+        <property
+            android:name="android.app.appfunctions.app_metadata"
+            android:resource="@xml/qurany_app_metadata" />
+
         <activity
             android:name=".feature.home_Activity.HomeActivity"
             android:label="@string/app_name"

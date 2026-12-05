@@ -35,7 +35,7 @@ class MushafPageTest {
         assertEquals(MushafLook.ORNATE, MushafLook.fromId(99))
         assertEquals(MushafPageTurn.SLIDE, MushafPageTurn.fromId(-1))
         assertEquals(0, MushafPageTurn.SLIDE.id)
-        assertEquals(1, MushafPageTurn.CURL.id)
+        assertEquals(MushafPageTurn.SLIDE, MushafPageTurn.fromId(1)) // legacy Curl id opens as Slide
         assertEquals(2, MushafPageTurn.FLIP.id)
         assertEquals(3, MushafPageTurn.FADE.id)
         assertEquals(4, MushafPageTurn.COVER.id)
