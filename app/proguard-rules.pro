@@ -36,6 +36,10 @@
 # TypeToken<List<AyahItem>> in Util (no @SerializedName; Gson uses the field names).
 -keep class education.mahmoud.quranyapp.datalayer.local.room.AyahItem { *; }
 
+# AppFunctions: keep KSP-generated service and inventory for API 36+ agents.
+-keep class education.mahmoud.quranyapp.feature.integration.appfunctions.** { *; }
+-keep class androidx.appfunctions.** { *; }
+
 -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 

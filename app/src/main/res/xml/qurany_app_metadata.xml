@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appfunctions xmlns:appfn="http://schemas.android.com/appfunctions"
+    appfn:instructions="QuranyApp: read the Madinah mushaf, search Quran text, show tafsir when downloaded, bookmarks, listening, and reading progress."
+    appfn:displayDescription="@string/integration_app_metadata_display" />

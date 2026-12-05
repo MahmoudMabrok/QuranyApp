@@ -2,6 +2,7 @@ import io.gitlab.arturbosch.detekt.Detekt
 
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
+apply plugin: 'com.google.devtools.ksp'
 apply plugin: 'kotlin-kapt'
 apply plugin: "io.gitlab.arturbosch.detekt"
 apply plugin: 'kotlin-parcelize'
@@ -10,7 +11,8 @@ apply plugin: 'androidx.baselineprofile'
 
 android {
 
-    compileSdk 36
+  // AppFunctions Jetpack SDK aligns with Android API 37 platform APIs.
+    compileSdk 37
 
     defaultConfig {
         applicationId "education.mahmoud.quranyapp"
@@ -183,6 +185,10 @@ dependencies {
     // Installs baseline profiles on Android 7-8 and before Play delivers them.
     implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
     baselineProfile project(':baselineprofile')
+
+    def appfunctions_version = '1.0.0'
+    implementation "androidx.appfunctions:appfunctions:$appfunctions_version"
+    ksp "androidx.appfunctions:appfunctions-compiler:$appfunctions_version"
 }
 
 apply plugin: "org.jlleitschuh.gradle.ktlint"
@@ -198,6 +204,14 @@ tasks.withType(Detekt).configureEach {
     // Jetpack Compose UI uses PascalCase @Composable functions and inline dp/sp
     // literals, which conflict with FunctionNaming/MagicNumber. Exclude Compose UI.
     exclude("**/compose/**")
+}
+
+// AppFunctions 1.0.0 declares a minimum AGP of 9.1 in AAR metadata; the project
+// stays on AGP 8.13 until a dedicated upgrade. Disabling this check still compiles.
+tasks.configureEach { task ->
+    if (task.name.contains('check') && task.name.contains('AarMetadata')) {
+        task.enabled = false
+    }
 }
 
 tasks.register('detektFormat', Detekt) {

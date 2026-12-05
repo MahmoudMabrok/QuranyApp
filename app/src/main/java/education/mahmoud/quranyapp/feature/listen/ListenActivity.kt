@@ -18,6 +18,7 @@ class ListenActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        viewModel.applyIntegrationIntent(intent)
         EdgeToEdge.enable(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -26,5 +27,10 @@ class ListenActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_START_SURAH = "integration_listen_surah"
+        const val EXTRA_RECITER_ID = "integration_listen_reciter"
     }
 }

@@ -29,6 +29,9 @@
     <string name="repeat_set">عدد مرات تكرار مجموعة الايات </string>
     <string name="finish">انتهى التحميل بنجاح</string>
     <string name="error">خطأ</string>
+    <string name="integration_invalid_link">تعذّر فتح الرابط: تأكد من رقم السورة أو الآية.</string>
+    <string name="integration_no_last_read">لا يوجد موضع قراءة محفوظ بعد.</string>
+    <string name="integration_app_metadata_display">Open and search the Quran, listen to recitation, and view reading progress.</string>
     <string name="sura_select_error">اختر سورة من القائمة</string>
     <string name="downloading">سيتم تحميل الملفات …</string>
     <string name="test_text">اختبر نفسك </string>

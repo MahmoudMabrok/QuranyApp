@@ -2,6 +2,7 @@ package education.mahmoud.quranyapp.feature.listen
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,6 +123,19 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
                 }
             },
             ContextCompat.getMainExecutor(app),
+        )
+    }
+
+    fun applyIntegrationIntent(intent: Intent?) {
+        val surah = intent?.getIntExtra(ListenActivity.EXTRA_START_SURAH, -1) ?: -1
+        if (surah !in 1..114) return
+        val reciter = Reciter.fromId(intent?.getStringExtra(ListenActivity.EXTRA_RECITER_ID))
+        form = form.copy(
+            startSura = surah,
+            endSura = surah,
+            startAyah = "",
+            endAyah = "",
+            selectedReciters = setOf(reciter),
         )
     }
 
