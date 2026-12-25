@@ -70,7 +70,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         private set
     var form by mutableStateOf(ListenInput.Form())
         private set
-    var memorizationPresets by mutableStateOf<List<ListenMemorizationPreset>>(emptyList())
+    var sessionLog by mutableStateOf<List<ListenSessionRecord>>(emptyList())
         private set
     var phase by mutableStateOf<ListenPhase>(ListenPhase.Idle)
         private set
@@ -117,7 +117,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     init {
         viewModelScope.launch {
             suras = withContext(Dispatchers.IO) { repository.suras }
-            memorizationPresets = withContext(Dispatchers.IO) { localShared.loadListenMemorizationPresets() }
+            sessionLog = withContext(Dispatchers.IO) { localShared.loadListenSessions() }
             publishPlaying()
         }
         refreshDownloads()
@@ -144,9 +144,9 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         } else {
             newForm
         }
-        form = resolved
+        form = ListenInput.coerceMemorizationReciter(resolved)
         if (
-            resolved.listenMode == ListenMode.MEMORIZATION &&
+            form.listenMode == ListenMode.MEMORIZATION &&
             previous.listenMode != ListenMode.MEMORIZATION &&
             !localShared.listenMemorizationGuideSeen
         ) {
@@ -154,22 +154,26 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         }
     }
 
-    fun toggleReciter(reciter: Reciter) {
-        val current = form.selectedReciters.toMutableSet()
-        if (current.contains(reciter)) {
-            if (current.size > 1) current.remove(reciter)
+    fun onReciterClicked(reciter: Reciter) {
+        form = if (form.listenMode == ListenMode.MEMORIZATION) {
+            form.copy(selectedReciters = setOf(reciter))
         } else {
-            current.add(reciter)
+            val current = form.selectedReciters.toMutableSet()
+            if (current.contains(reciter)) {
+                if (current.size > 1) current.remove(reciter)
+            } else {
+                current.add(reciter)
+            }
+            form.copy(selectedReciters = current)
         }
-        form = form.copy(selectedReciters = current)
     }
 
     fun consumeMessage() {
         message = null
     }
 
-    fun applyMemorizationPreset(preset: ListenMemorizationPreset) {
-        form = preset.toForm()
+    fun applySession(session: ListenSessionRecord) {
+        form = session.toForm()
         message = R.string.listen_mem_preset_applied
     }
 
@@ -186,9 +190,9 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     fun suraName(index: Int): String = suras.firstOrNull { it.index == index }?.name.orEmpty()
 
-    fun removeMemorizationPreset(id: String) {
+    fun removeSession(id: String) {
         viewModelScope.launch {
-            memorizationPresets = withContext(Dispatchers.IO) { localShared.removeListenMemorizationPreset(id) }
+            sessionLog = withContext(Dispatchers.IO) { localShared.removeListenSession(id) }
         }
     }
 
@@ -225,10 +229,8 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
             refreshDownloads()
 
             val finalQueue = ListenInput.buildPlaybackQueue(ayahs, range)
-            if (range.listenMode == ListenMode.MEMORIZATION) {
-                memorizationPresets = withContext(Dispatchers.IO) {
-                    localShared.rememberListenMemorizationPreset(ListenMemorizationPreset.fromRange(range))
-                }
+            sessionLog = withContext(Dispatchers.IO) {
+                localShared.rememberListenSession(ListenSessionRecord.fromRange(range))
             }
             play(finalQueue)
         }

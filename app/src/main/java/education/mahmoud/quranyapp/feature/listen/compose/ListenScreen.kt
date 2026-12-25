@@ -70,7 +70,7 @@ import education.mahmoud.quranyapp.feature.home_Activity.compose.paddingExceptBo
 import education.mahmoud.quranyapp.feature.gotoscreen.GoToInput
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.ListenInput
-import education.mahmoud.quranyapp.feature.listen.ListenMemorizationPreset
+import education.mahmoud.quranyapp.feature.listen.ListenSessionRecord
 import education.mahmoud.quranyapp.feature.listen.ListenMode
 import education.mahmoud.quranyapp.feature.listen.ListenPhase
 import education.mahmoud.quranyapp.feature.listen.ListenViewModel
@@ -170,12 +170,12 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
                         suras = viewModel.suras,
                         form = viewModel.form,
                         errors = viewModel.validation().second,
-                        memorizationPresets = viewModel.memorizationPresets,
+                        sessionLog = viewModel.sessionLog,
                         ayahCount = viewModel::ayahCount,
                         onFormChange = viewModel::updateForm,
-                        onToggleReciter = viewModel::toggleReciter,
-                        onApplyPreset = viewModel::applyMemorizationPreset,
-                        onRemovePreset = viewModel::removeMemorizationPreset,
+                        onReciterClicked = viewModel::onReciterClicked,
+                        onApplySession = viewModel::applySession,
+                        onRemoveSession = viewModel::removeSession,
                         onOpenMemorizationGuide = viewModel::openMemorizationGuide,
                         suraName = viewModel::suraName,
                         enabled = phase !is ListenPhase.Downloading,
@@ -201,13 +201,13 @@ internal fun ListenSelectionForm(
     suras: List<SuraItem>,
     form: ListenInput.Form,
     errors: ListenInput.Errors,
-    memorizationPresets: List<ListenMemorizationPreset>,
+    sessionLog: List<ListenSessionRecord>,
     ayahCount: (Int) -> Int,
     suraName: (Int) -> String,
     onFormChange: (ListenInput.Form) -> Unit,
-    onToggleReciter: (Reciter) -> Unit,
-    onApplyPreset: (ListenMemorizationPreset) -> Unit,
-    onRemovePreset: (String) -> Unit,
+    onReciterClicked: (Reciter) -> Unit,
+    onApplySession: (ListenSessionRecord) -> Unit,
+    onRemoveSession: (String) -> Unit,
     onOpenMemorizationGuide: () -> Unit,
     enabled: Boolean,
 ) {
@@ -264,14 +264,39 @@ internal fun ListenSelectionForm(
 
     ListenSectionHeader(R.string.listen_reciter)
     SettingsCard {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.listen_pick_reciters), style = MaterialTheme.typography.titleMedium)
+        Column(
+            Modifier
+                .padding(16.dp)
+                .then(
+                    if (form.listenMode == ListenMode.MEMORIZATION) {
+                        Modifier.testTag("listen_mem_reciter_single")
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            val reciterTitle = if (form.listenMode == ListenMode.MEMORIZATION) {
+                R.string.listen_pick_one_reciter
+            } else {
+                R.string.listen_pick_reciters
+            }
+            Text(stringResource(reciterTitle), style = MaterialTheme.typography.titleMedium)
+            if (form.listenMode == ListenMode.MEMORIZATION) {
+                Text(
+                    stringResource(R.string.listen_mem_one_reciter_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                    fontFamily = FontFamily.Default,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Reciter.values().forEach { reciter ->
+                    val selected = form.selectedReciters.contains(reciter)
                     FilterChip(
-                        selected = form.selectedReciters.contains(reciter),
-                        onClick = { if (enabled) onToggleReciter(reciter) },
+                        selected = selected,
+                        onClick = { if (enabled) onReciterClicked(reciter) },
                         label = { Text(stringResource(reciter.nameRes)) },
                         enabled = enabled,
                         modifier = Modifier.padding(vertical = 2.dp),
@@ -283,14 +308,6 @@ internal fun ListenSelectionForm(
                     stringResource(R.string.listen_min_reciter),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (form.listenMode == ListenMode.MEMORIZATION && form.selectedReciters.size > 1) {
-                Text(
-                    stringResource(R.string.listen_mem_multi_reciter_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
@@ -449,15 +466,15 @@ internal fun ListenSelectionForm(
             }
         }
 
-        MemorizationHistorySection(
-            presets = memorizationPresets,
-            suraName = suraName,
-            enabled = enabled,
-            onUse = onApplyPreset,
-            onDelete = onRemovePreset,
-            onHelp = onOpenMemorizationGuide,
-        )
     }
+
+    ListenSessionLogSection(
+        sessions = sessionLog,
+        suraName = suraName,
+        enabled = enabled,
+        onUse = onApplySession,
+        onDelete = onRemoveSession,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -217,6 +217,16 @@ object ListenInput {
         ListenMode.MEMORIZATION -> listOf(range.memorizationReciter())
     }
 
+    /**
+     * Memorization allows exactly one reciter. When switching modes or picking a new chip,
+     * keep the first previously selected reciter, or [Reciter.ALAFASY] if none.
+     */
+    fun coerceMemorizationReciter(form: Form): Form {
+        if (form.listenMode != ListenMode.MEMORIZATION) return form
+        val only = form.selectedReciters.toList().firstOrNull() ?: Reciter.ALAFASY
+        return if (form.selectedReciters == setOf(only)) form else form.copy(selectedReciters = setOf(only))
+    }
+
     private fun valueOrDefault(result: GoToInput.Result, default: Int): Int? = when (result) {
         GoToInput.Result.Empty -> default
         is GoToInput.Result.Valid -> result.value

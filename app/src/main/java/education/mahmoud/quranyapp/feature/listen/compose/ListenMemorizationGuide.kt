@@ -26,35 +26,15 @@ internal fun ListenMemorizationGuideDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("listen_mem_guide_dialog"),
         title = {
             Text(
                 stringResource(R.string.listen_mem_guide_title),
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.testTag("listen_mem_guide_title"),
             )
         },
         text = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(
-                    stringResource(R.string.listen_mem_guide_intro),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                GuideSection(R.string.listen_mem_guide_playback_title, R.string.listen_mem_guide_playback_body)
-                GuideSection(R.string.listen_mem_guide_mode_title, R.string.listen_mem_guide_mode_body)
-                GuideSection(R.string.listen_mem_guide_reciter_title, R.string.listen_mem_guide_reciter_body)
-                GuideSection(R.string.listen_mem_guide_range_start_title, R.string.listen_mem_guide_range_start_body)
-                GuideSection(R.string.listen_mem_guide_range_end_title, R.string.listen_mem_guide_range_end_body)
-                GuideSection(R.string.listen_mem_guide_ayah_repeat_title, R.string.listen_mem_guide_ayah_repeat_body)
-                GuideSection(R.string.listen_mem_guide_group_repeat_title, R.string.listen_mem_guide_group_repeat_body)
-                GuideSection(R.string.listen_mem_guide_range_repeat_title, R.string.listen_mem_guide_range_repeat_body)
-                GuideSection(R.string.listen_mem_guide_presets_title, R.string.listen_mem_guide_presets_body)
-            }
+            ListenMemorizationGuideContent(Modifier.testTag("listen_mem_guide_dialog"))
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
@@ -62,6 +42,31 @@ internal fun ListenMemorizationGuideDialog(
             }
         },
     )
+}
+
+@Composable
+internal fun ListenMemorizationGuideContent(modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            stringResource(R.string.listen_mem_guide_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        GuideSection(R.string.listen_mem_guide_playback_title, R.string.listen_mem_guide_playback_body)
+        GuideSection(R.string.listen_mem_guide_mode_title, R.string.listen_mem_guide_mode_body)
+        GuideSection(R.string.listen_mem_guide_reciter_title, R.string.listen_mem_guide_reciter_body)
+        GuideSection(R.string.listen_mem_guide_range_start_title, R.string.listen_mem_guide_range_start_body)
+        GuideSection(R.string.listen_mem_guide_range_end_title, R.string.listen_mem_guide_range_end_body)
+        GuideSection(R.string.listen_mem_guide_ayah_repeat_title, R.string.listen_mem_guide_ayah_repeat_body)
+        GuideSection(R.string.listen_mem_guide_group_repeat_title, R.string.listen_mem_guide_group_repeat_body)
+        GuideSection(R.string.listen_mem_guide_range_repeat_title, R.string.listen_mem_guide_range_repeat_body)
+        GuideSection(R.string.listen_mem_guide_presets_title, R.string.listen_mem_guide_presets_body)
+    }
 }
 
 @Composable

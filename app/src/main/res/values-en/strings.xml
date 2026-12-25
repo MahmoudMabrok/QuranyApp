@@ -6,8 +6,14 @@
     <string name="listen_mem_ayah_repeat">Ayah repeat</string>
     <string name="listen_mem_group_repeat">Group repeat</string>
     <string name="listen_mem_range_repeat">Range repeat</string>
-    <string name="listen_mem_multi_reciter_hint">Memorization uses only the first selected reciter</string>
-    <string name="listen_mem_presets">Previous memorization sessions</string>
+    <string name="listen_pick_one_reciter">Choose reciter</string>
+    <string name="listen_mem_one_reciter_hint">One reciter only in memorization mode</string>
+    <string name="listen_mem_presets">Session log</string>
+    <string name="listen_session_log_title">Session log</string>
+    <string name="listen_session_log_empty">Listening and memorization sessions appear here after a successful play.</string>
+    <string name="listen_session_kind_memorization">Memorization</string>
+    <string name="listen_session_kind_standard">Listen</string>
+    <string name="listen_session_standard_repeats">Each ayah %1$d · whole range %2$d</string>
     <string name="listen_mem_preset_summary">%1$d:%2$d — %3$d:%4$d · %5$d/%6$d/%7$d</string>
     <string name="listen_mem_apply_preset">Apply</string>
     <string name="listen_session_mode">Session mode</string>
@@ -24,7 +30,7 @@
     <string name="listen_mem_guide_mode_title">Listening mode</string>
     <string name="listen_mem_guide_mode_body">Memorization mode uses the order above. Standard listen keeps the usual repeat and session options.</string>
     <string name="listen_mem_guide_reciter_title">Reciter</string>
-    <string name="listen_mem_guide_reciter_body">Pick at least one reciter. In memorization mode only the first selected reciter is used.</string>
+    <string name="listen_mem_guide_reciter_body">Pick one reciter. Tapping another replaces your current choice.</string>
     <string name="listen_mem_guide_range_start_title">From (range start)</string>
     <string name="listen_mem_guide_range_start_body">Surah and ayah where playback starts. Leave the ayah empty to start at the beginning of the surah.</string>
     <string name="listen_mem_guide_range_end_title">To (range end)</string>
@@ -36,7 +42,7 @@
     <string name="listen_mem_guide_range_repeat_title">Range repeat</string>
     <string name="listen_mem_guide_range_repeat_body">How many times the full memorization sequence repeats.</string>
     <string name="listen_mem_guide_presets_title">Previous sessions</string>
-    <string name="listen_mem_guide_presets_body">Sessions are saved after each successful memorization play. Tap a session or «Use this session» to restore the form, or delete to remove it.</string>
+    <string name="listen_mem_guide_presets_body">Both listen and memorization sessions are saved after a successful play. Each entry is labeled. Tap it or «Use this session» to restore settings without auto-play.</string>
     <string name="listen_mem_guide_got_it">Got it</string>
     <string name="listen_mem_guide_help">Memorization mode help</string>
     <string name="listen_mem_repeat_section_hint">These three numbers control the playback order above.</string>

@@ -165,6 +165,15 @@ class ListenInputTest {
     }
 
     @Test
+    fun `coerce memorization reciter keeps one sheikh`() {
+        val multi = ListenInput.Form(
+            listenMode = ListenMode.MEMORIZATION,
+            selectedReciters = setOf(Reciter.HUSARY, Reciter.ALAFASY),
+        )
+        assertEquals(setOf(Reciter.HUSARY), ListenInput.coerceMemorizationReciter(multi).selectedReciters)
+    }
+
+    @Test
     fun `memorization download uses first reciter only`() {
         val range = ListenInput.Range(
             1, 1, 1, 3,

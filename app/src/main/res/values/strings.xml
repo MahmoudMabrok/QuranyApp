@@ -305,8 +305,14 @@
     <string name="listen_mem_ayah_repeat">تكرار الآية</string>
     <string name="listen_mem_group_repeat">تكرار المجموعة</string>
     <string name="listen_mem_range_repeat">تكرار النطاق</string>
-    <string name="listen_mem_multi_reciter_hint">وضع الحفظ يستخدم أول قارئ تختاره فقط</string>
-    <string name="listen_mem_presets">سجل جلسات الحفظ</string>
+    <string name="listen_pick_one_reciter">اختر الشيخ</string>
+    <string name="listen_mem_one_reciter_hint">قارئ واحد فقط في وضع الحفظ</string>
+    <string name="listen_mem_presets">سجل الجلسات</string>
+    <string name="listen_session_log_title">سجل الجلسات</string>
+    <string name="listen_session_log_empty">ستظهر جلسات الاستماع والحفظ هنا بعد تشغيل جلسة ناجحة.</string>
+    <string name="listen_session_kind_memorization">حفظ</string>
+    <string name="listen_session_kind_standard">استماع</string>
+    <string name="listen_session_standard_repeats">تكرار كل آية %1$d · تكرار المقطع %2$d</string>
     <string name="listen_mem_preset_summary">%1$d:%2$d — %3$d:%4$d · %5$d/%6$d/%7$d</string>
     <string name="listen_mem_apply_preset">تطبيق</string>
     <string name="listen_session_mode">نظام الجلسة</string>
@@ -323,7 +329,7 @@
     <string name="listen_mem_guide_mode_title">وضع الاستماع</string>
     <string name="listen_mem_guide_mode_body">«وضع الحفظ» يفعّل ترتيب الحفظ أعلاه. «استماع عادي» يبقي التكرار والجلسة كما كانا سابقاً.</string>
     <string name="listen_mem_guide_reciter_title">القارئ</string>
-    <string name="listen_mem_guide_reciter_body">اختر قارئاً واحداً على الأقل. في وضع الحفظ يُستخدم أول قارئ تختاره فقط.</string>
+    <string name="listen_mem_guide_reciter_body">اختر شيخاً واحداً للتلاوة. الضغط على شيخ آخر يستبدل الاختيار الحالي.</string>
     <string name="listen_mem_guide_range_start_title">من (بداية النطاق)</string>
     <string name="listen_mem_guide_range_start_body">السورة والآية التي يبدأ منها التشغيل. اترك رقم الآية فارغاً لبداية السورة.</string>
     <string name="listen_mem_guide_range_end_title">إلى (نهاية النطاق)</string>
@@ -334,8 +340,8 @@
     <string name="listen_mem_guide_group_repeat_body">من الآية الثانية: كم مرة يُشغَّل المقطع التراكمي من أول النطاق إلى الآية الحالية. لا يُشغَّل مقطع بعد الآية الأولى لأنه يكررها فقط.</string>
     <string name="listen_mem_guide_range_repeat_title">تكرار النطاق</string>
     <string name="listen_mem_guide_range_repeat_body">كم مرة يُعاد تسلسل الحفظ الكامل من أول آية إلى آخر آية في النطاق.</string>
-    <string name="listen_mem_guide_presets_title">جلسات حفظ سابقة</string>
-    <string name="listen_mem_guide_presets_body">يُحفظ سجل الجلسات بعد كل تشغيل ناجح لوضع الحفظ. اضغط على الجلسة أو «استخدام هذه الجلسة» لملء الحقول، أو أيقونة الحذف لإزالتها من السجل.</string>
+    <string name="listen_mem_guide_presets_title">سجل الجلسات</string>
+    <string name="listen_mem_guide_presets_body">يُحفظ سجل الاستماع والحفظ بعد كل تشغيل ناجح. كل جلسة تُوسَم «حفظ» أو «استماع». اضغط على الجلسة أو «استخدام هذه الجلسة» لاسترجاع الإعدادات دون بدء التشغيل تلقائياً.</string>
     <string name="listen_mem_guide_got_it">فهمت</string>
     <string name="listen_mem_guide_help">شرح وضع الحفظ</string>
     <string name="listen_mem_repeat_section_hint">الأرقام الثلاثة تحدد ترتيب التشغيل أعلاه.</string>
