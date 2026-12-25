@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,11 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
@@ -35,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -45,7 +41,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -66,26 +61,24 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.feature.home_Activity.compose.SafeInsets
 import education.mahmoud.quranyapp.feature.home_Activity.compose.paddingExceptBottom
 import education.mahmoud.quranyapp.feature.gotoscreen.GoToInput
-import education.mahmoud.quranyapp.feature.home_Activity.compose.QuranFont
+import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.ListenInput
+import education.mahmoud.quranyapp.feature.listen.ListenSessionRecord
+import education.mahmoud.quranyapp.feature.listen.ListenMode
 import education.mahmoud.quranyapp.feature.listen.ListenPhase
 import education.mahmoud.quranyapp.feature.listen.ListenViewModel
 import education.mahmoud.quranyapp.feature.listen.Reciter
 import education.mahmoud.quranyapp.feature.listen.ReciterDownloads
 import education.mahmoud.quranyapp.feature.listen.SessionMode
-import education.mahmoud.quranyapp.feature.setting.compose.SectionHeader
+import androidx.compose.ui.platform.testTag
 import education.mahmoud.quranyapp.feature.setting.compose.SettingsCard
-import education.mahmoud.quranyapp.utils.NumberHelper
-
 private const val SURA_WEIGHT = 1.6f
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -117,6 +110,12 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
             viewModel.consumeMessage()
             snackbar.showSnackbar(context.getString(message))
         }
+    }
+
+    if (viewModel.showMemorizationGuide) {
+        ListenMemorizationGuideDialog(
+            onDismiss = { viewModel.dismissMemorizationGuide(markSeen = true) },
+        )
     }
 
     Scaffold(
@@ -155,13 +154,32 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             when (val phase = viewModel.phase) {
-                is ListenPhase.Playing -> PlayerCard(phase, viewModel)
+                is ListenPhase.Playing -> ListenPlayerCard(
+                    phase = phase,
+                    onPrevious = viewModel::previous,
+                    onTogglePlayPause = viewModel::togglePlayPause,
+                    onNext = viewModel::next,
+                    onStop = viewModel::stop,
+                )
                 else -> {
                     if (phase is ListenPhase.Downloading) {
                         Spacer(Modifier.height(12.dp))
                         DownloadCard(phase, onCancel = viewModel::stop)
                     }
-                    SelectionForm(viewModel, enabled = phase !is ListenPhase.Downloading)
+                    ListenSelectionForm(
+                        suras = viewModel.suras,
+                        form = viewModel.form,
+                        errors = viewModel.validation().second,
+                        sessionLog = viewModel.sessionLog,
+                        ayahCount = viewModel::ayahCount,
+                        onFormChange = viewModel::updateForm,
+                        onReciterClicked = viewModel::onReciterClicked,
+                        onApplySession = viewModel::applySession,
+                        onRemoveSession = viewModel::removeSession,
+                        onOpenMemorizationGuide = viewModel::openMemorizationGuide,
+                        suraName = viewModel::suraName,
+                        enabled = phase !is ListenPhase.Downloading,
+                    )
                     Spacer(Modifier.height(20.dp))
                     if (phase !is ListenPhase.Downloading) {
                         Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -179,26 +197,106 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionForm(viewModel: ListenViewModel, enabled: Boolean) {
-    val form = viewModel.form
-    val (_, errors) = viewModel.validation()
-    val startMax = viewModel.ayahCount(form.startSura)
-    val endMax = viewModel.ayahCount(form.endSura)
+internal fun ListenSelectionForm(
+    suras: List<SuraItem>,
+    form: ListenInput.Form,
+    errors: ListenInput.Errors,
+    sessionLog: List<ListenSessionRecord>,
+    ayahCount: (Int) -> Int,
+    suraName: (Int) -> String,
+    onFormChange: (ListenInput.Form) -> Unit,
+    onReciterClicked: (Reciter) -> Unit,
+    onApplySession: (ListenSessionRecord) -> Unit,
+    onRemoveSession: (String) -> Unit,
+    onOpenMemorizationGuide: () -> Unit,
+    enabled: Boolean,
+) {
+    val startMax = ayahCount(form.startSura)
+    val endMax = ayahCount(form.endSura)
 
-    SectionHeader(R.string.listen_reciter)
+    ListenSectionHeader(
+        R.string.listen_mode,
+        onHelp = if (form.listenMode == ListenMode.MEMORIZATION) onOpenMemorizationGuide else null,
+    )
     SettingsCard {
-        Column(Modifier.padding(16.dp)) {
-            Text("اختر القراء", style = MaterialTheme.typography.titleMedium)
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("listen_mode_card"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            ListenMode.values().forEach { mode ->
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = enabled) {
+                            if (enabled) onFormChange(form.copy(listenMode = mode))
+                        }
+                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                ) {
+                    RadioButton(
+                        selected = form.listenMode == mode,
+                        onClick = { if (enabled) onFormChange(form.copy(listenMode = mode)) },
+                        enabled = enabled,
+                    )
+                    Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
+                        Text(
+                            stringResource(
+                                when (mode) {
+                                    ListenMode.STANDARD -> R.string.listen_mode_standard
+                                    ListenMode.MEMORIZATION -> R.string.listen_mode_memorization
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (mode == ListenMode.MEMORIZATION) {
+                            Text(
+                                stringResource(R.string.listen_mode_memorization_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    ListenSectionHeader(R.string.listen_reciter)
+    SettingsCard {
+        Column(
+            Modifier
+                .padding(16.dp)
+                .then(
+                    if (form.listenMode == ListenMode.MEMORIZATION) {
+                        Modifier.testTag("listen_mem_reciter_single")
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            val reciterTitle = if (form.listenMode == ListenMode.MEMORIZATION) {
+                R.string.listen_pick_one_reciter
+            } else {
+                R.string.listen_pick_reciters
+            }
+            Text(stringResource(reciterTitle), style = MaterialTheme.typography.titleMedium)
+            if (form.listenMode == ListenMode.MEMORIZATION) {
+                Text(
+                    stringResource(R.string.listen_mem_one_reciter_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                    fontFamily = FontFamily.Default,
+                )
+            }
             Spacer(Modifier.height(8.dp))
-            // Compose foundation 1.4.x FlowRow has no verticalArrangement parameter,
-            // so the row spacing comes from the chips' vertical padding instead.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Reciter.values().forEach { reciter ->
+                    val selected = form.selectedReciters.contains(reciter)
                     FilterChip(
-                        selected = form.selectedReciters.contains(reciter),
-                        onClick = { if (enabled) viewModel.toggleReciter(reciter) },
+                        selected = selected,
+                        onClick = { if (enabled) onReciterClicked(reciter) },
                         label = { Text(stringResource(reciter.nameRes)) },
                         enabled = enabled,
                         modifier = Modifier.padding(vertical = 2.dp),
@@ -206,59 +304,62 @@ private fun SelectionForm(viewModel: ListenViewModel, enabled: Boolean) {
                 }
             }
             if (errors.noReciters) {
-                Text("يجب اختيار قارئ واحد على الأقل", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-
-    Text(
-        "نظام الجلسة",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
-    )
-    SettingsCard {
-        Column(Modifier.padding(16.dp)) {
-            SessionMode.values().forEach { mode ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(
-                        selected = form.sessionMode == mode,
-                        onClick = { if (enabled) viewModel.updateForm(form.copy(sessionMode = mode)) },
-                        enabled = enabled,
-                    )
-                    Text(
-                        when (mode) {
-                            SessionMode.CHUNK -> "كل شيخ يقرأ عدد من الآيات"
-                            SessionMode.FULL -> "كل شيخ يقرأ النطاق كاملاً"
-                            SessionMode.PER_AYAH -> "كل الشيوخ يقرأون نفس الآية"
-                        },
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
-            if (form.sessionMode == SessionMode.CHUNK) {
-                Spacer(Modifier.height(8.dp))
-                NumberInput(
-                    value = form.chunkSize,
-                    onValue = { viewModel.updateForm(form.copy(chunkSize = it)) },
-                    label = "عدد الآيات لكل شيخ",
-                    hint = "1 - 50",
-                    isError = errors.chunkSize,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    stringResource(R.string.listen_min_reciter),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
     }
 
-    SectionHeader(R.string.listen_from)
+    if (form.listenMode == ListenMode.STANDARD) {
+        ListenSectionHeader(R.string.listen_session_mode)
+        SettingsCard {
+            Column(Modifier.padding(16.dp)) {
+                SessionMode.values().forEach { mode ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = form.sessionMode == mode,
+                            onClick = { if (enabled) onFormChange(form.copy(sessionMode = mode)) },
+                            enabled = enabled,
+                        )
+                        Text(
+                            stringResource(
+                                when (mode) {
+                                    SessionMode.CHUNK -> R.string.listen_session_chunk
+                                    SessionMode.FULL -> R.string.listen_session_full
+                                    SessionMode.PER_AYAH -> R.string.listen_session_per_ayah
+                                },
+                            ),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+                if (form.sessionMode == SessionMode.CHUNK) {
+                    Spacer(Modifier.height(8.dp))
+                    NumberInput(
+                        value = form.chunkSize,
+                        onValue = { onFormChange(form.copy(chunkSize = it)) },
+                        label = stringResource(R.string.listen_chunk_size),
+                        hint = "10 - 50",
+                        isError = errors.chunkSize,
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+
+    ListenSectionHeader(R.string.listen_from)
     SettingsCard {
         SuraAyahRow(
-            viewModel = viewModel,
+            suras = suras,
             sura = form.startSura,
-            onSura = { viewModel.updateForm(form.copy(startSura = it, startAyah = "")) },
+            onSura = { onFormChange(form.copy(startSura = it, startAyah = "")) },
             ayah = form.startAyah,
-            onAyah = { viewModel.updateForm(form.copy(startAyah = it)) },
+            onAyah = { onFormChange(form.copy(startAyah = it)) },
             ayahLabel = stringResource(R.string.listen_start_ayah),
             hint = stringResource(R.string.goto_range, 1, startMax),
             error = errors.startAyah,
@@ -266,14 +367,14 @@ private fun SelectionForm(viewModel: ListenViewModel, enabled: Boolean) {
         )
     }
 
-    SectionHeader(R.string.listen_to)
+    ListenSectionHeader(R.string.listen_to)
     SettingsCard {
         SuraAyahRow(
-            viewModel = viewModel,
+            suras = suras,
             sura = form.endSura,
-            onSura = { viewModel.updateForm(form.copy(endSura = it, endAyah = "")) },
+            onSura = { onFormChange(form.copy(endSura = it, endAyah = "")) },
             ayah = form.endAyah,
-            onAyah = { viewModel.updateForm(form.copy(endAyah = it)) },
+            onAyah = { onFormChange(form.copy(endAyah = it)) },
             ayahLabel = stringResource(R.string.listen_end_ayah),
             hint = stringResource(R.string.goto_range, 1, endMax),
             error = errors.endAyah,
@@ -295,91 +396,91 @@ private fun SelectionForm(viewModel: ListenViewModel, enabled: Boolean) {
         )
     }
 
-    SectionHeader(R.string.listen_repeat)
-    SettingsCard {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NumberInput(
-                value = form.repeatEach,
-                onValue = { viewModel.updateForm(form.copy(repeatEach = it)) },
-                label = stringResource(R.string.listen_repeat_each),
-                hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                isError = errors.repeatEach,
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-            )
-            NumberInput(
-                value = form.repeatAll,
-                onValue = { viewModel.updateForm(form.copy(repeatAll = it)) },
-                label = stringResource(R.string.listen_repeat_all),
-                hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                isError = errors.repeatAll,
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-            )
+    if (form.listenMode == ListenMode.STANDARD) {
+        ListenSectionHeader(R.string.listen_repeat)
+        SettingsCard {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                NumberInput(
+                    value = form.repeatEach,
+                    onValue = { onFormChange(form.copy(repeatEach = it)) },
+                    label = stringResource(R.string.listen_repeat_each),
+                    hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                    isError = errors.repeatEach,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                )
+                NumberInput(
+                    value = form.repeatAll,
+                    onValue = { onFormChange(form.copy(repeatAll = it)) },
+                    label = stringResource(R.string.listen_repeat_all),
+                    hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                    isError = errors.repeatAll,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
-    }
-}
-
-@Composable
-private fun PlayerCard(phase: ListenPhase.Playing, viewModel: ListenViewModel) {
-    SettingsCard {
-        Column(
-            Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                stringResource(phase.currentReciter.nameRes),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                "${phase.suraName} · ${phase.ayah.ayahInSurahIndex}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                phase.ayah.text,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = QuranFont,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 40.sp,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    } else {
+        ListenSectionHeader(R.string.listen_repeat, onHelp = onOpenMemorizationGuide)
+        Text(
+            stringResource(R.string.listen_mem_repeat_section_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            fontFamily = FontFamily.Default,
+        )
+        SettingsCard {
+            Column(
+                Modifier.padding(16.dp).testTag("listen_memorization_repeats"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                IconButton(onClick = viewModel::previous) {
-                    Icon(Icons.Filled.SkipPrevious, contentDescription = null)
-                }
-                FilledIconButton(
-                    onClick = viewModel::togglePlayPause,
-                    modifier = Modifier.size(64.dp),
-                ) {
-                    Icon(
-                        if (phase.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp),
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberInput(
+                        value = form.memAyahRepeat,
+                        onValue = { onFormChange(form.copy(memAyahRepeat = it)) },
+                        label = stringResource(R.string.listen_mem_ayah_repeat),
+                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                        isError = errors.memAyahRepeat,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                    NumberInput(
+                        value = form.memGroupRepeat,
+                        onValue = { onFormChange(form.copy(memGroupRepeat = it)) },
+                        label = stringResource(R.string.listen_mem_group_repeat),
+                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                        isError = errors.memGroupRepeat,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                    NumberInput(
+                        value = form.memRangeRepeat,
+                        onValue = { onFormChange(form.copy(memRangeRepeat = it)) },
+                        label = stringResource(R.string.listen_mem_range_repeat),
+                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                        isError = errors.memRangeRepeat,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                IconButton(onClick = viewModel::next) {
-                    Icon(Icons.Filled.SkipNext, contentDescription = null)
-                }
-            }
-            OutlinedButton(onClick = viewModel::stop) {
-                Icon(Icons.Filled.Stop, contentDescription = null)
-                Text("إيقاف", modifier = Modifier.padding(start = 8.dp))
             }
         }
+
     }
+
+    ListenSessionLogSection(
+        sessions = sessionLog,
+        suraName = suraName,
+        enabled = enabled,
+        onUse = onApplySession,
+        onDelete = onRemoveSession,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SuraAyahRow(
-    viewModel: ListenViewModel,
+    suras: List<SuraItem>,
     sura: Int,
     onSura: (Int) -> Unit,
     ayah: String,
@@ -390,7 +491,6 @@ private fun SuraAyahRow(
     enabled: Boolean,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val suras = viewModel.suras
     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ExposedDropdownMenuBox(
             expanded = expanded,
@@ -457,7 +557,7 @@ internal fun DownloadsSection(
     var pending by remember { mutableStateOf<Pair<Boolean, Reciter?>?>(null) }
     fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
 
-    SectionHeader(R.string.downloads_title)
+    ListenSectionHeader(R.string.downloads_title)
     SettingsCard {
         Column(Modifier.padding(vertical = 8.dp)) {
             if (downloads.isEmpty()) {

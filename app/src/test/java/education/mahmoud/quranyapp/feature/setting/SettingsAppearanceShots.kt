@@ -74,7 +74,7 @@ class SettingsAppearanceShots {
 
     @Test
     fun settingsPickerShowsTheLibraryTurns() {
-        show { SettingsPreview(MushafReaderSettings(pageTurn = MushafPageTurn.CURL)) }
+        show { SettingsPreview(MushafReaderSettings(pageTurn = MushafPageTurn.FLIP)) }
         rule.onNodeWithTag("page_turn").performScrollTo()
         rule.waitForIdle()
         save("settings-page-turn-picker.png")

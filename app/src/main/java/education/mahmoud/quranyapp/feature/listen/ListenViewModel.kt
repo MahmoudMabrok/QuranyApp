@@ -18,6 +18,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.QuranRepository
+import education.mahmoud.quranyapp.datalayer.local.LocalShared
 import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.playback.PlaybackQueue
@@ -59,6 +60,7 @@ sealed class ListenPhase {
 class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     private val repository: QuranRepository by inject()
+    private val localShared: LocalShared by inject()
     private val http: OkHttpClient by inject()
     private val audioRoot: File = app.getExternalFilesDir("audio") ?: File(app.filesDir, "audio")
     private val downloader by lazy { AudioDownloader(http, audioRoot) }
@@ -67,6 +69,8 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     var suras by mutableStateOf<List<SuraItem>>(emptyList())
         private set
     var form by mutableStateOf(ListenInput.Form())
+        private set
+    var sessionLog by mutableStateOf<List<ListenSessionRecord>>(emptyList())
         private set
     var phase by mutableStateOf<ListenPhase>(ListenPhase.Idle)
         private set
@@ -77,6 +81,9 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     /** String resource of a one-shot message for the snackbar. */
     var message by mutableStateOf<Int?>(null)
+        private set
+
+    var showMemorizationGuide by mutableStateOf(false)
         private set
 
     private val controllerFuture: ListenableFuture<MediaController> = MediaController.Builder(
@@ -110,6 +117,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     init {
         viewModelScope.launch {
             suras = withContext(Dispatchers.IO) { repository.suras }
+            sessionLog = withContext(Dispatchers.IO) { localShared.loadListenSessions() }
             publishPlaying()
         }
         refreshDownloads()
@@ -131,25 +139,61 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     fun updateForm(newForm: ListenInput.Form) {
         val previous = form
-        form = if (newForm.startSura != previous.startSura && newForm.endSura < newForm.startSura) {
+        val resolved = if (newForm.startSura != previous.startSura && newForm.endSura < newForm.startSura) {
             newForm.copy(endSura = newForm.startSura)
         } else {
             newForm
         }
+        form = ListenInput.coerceMemorizationReciter(resolved)
+        if (
+            form.listenMode == ListenMode.MEMORIZATION &&
+            previous.listenMode != ListenMode.MEMORIZATION &&
+            !localShared.listenMemorizationGuideSeen
+        ) {
+            showMemorizationGuide = true
+        }
     }
 
-    fun toggleReciter(reciter: Reciter) {
-        val current = form.selectedReciters.toMutableSet()
-        if (current.contains(reciter)) {
-            if (current.size > 1) current.remove(reciter)
+    fun onReciterClicked(reciter: Reciter) {
+        form = if (form.listenMode == ListenMode.MEMORIZATION) {
+            form.copy(selectedReciters = setOf(reciter))
         } else {
-            current.add(reciter)
+            val current = form.selectedReciters.toMutableSet()
+            if (current.contains(reciter)) {
+                if (current.size > 1) current.remove(reciter)
+            } else {
+                current.add(reciter)
+            }
+            form.copy(selectedReciters = current)
         }
-        form = form.copy(selectedReciters = current)
     }
 
     fun consumeMessage() {
         message = null
+    }
+
+    fun applySession(session: ListenSessionRecord) {
+        form = session.toForm()
+        message = R.string.listen_mem_preset_applied
+    }
+
+    fun openMemorizationGuide() {
+        showMemorizationGuide = true
+    }
+
+    fun dismissMemorizationGuide(markSeen: Boolean = true) {
+        if (markSeen) {
+            localShared.listenMemorizationGuideSeen = true
+        }
+        showMemorizationGuide = false
+    }
+
+    fun suraName(index: Int): String = suras.firstOrNull { it.index == index }?.name.orEmpty()
+
+    fun removeSession(id: String) {
+        viewModelScope.launch {
+            sessionLog = withContext(Dispatchers.IO) { localShared.removeListenSession(id) }
+        }
     }
 
     fun start() {
@@ -162,7 +206,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
             val ayahs = withContext(Dispatchers.IO) { repository.getAyahSInRange(first, last) }
 
             val missing = mutableListOf<Pair<Reciter, AyahItem>>()
-            for (reciter in range.selectedReciters) {
+            for (reciter in ListenInput.recitersForDownload(range)) {
                 for (ayah in ayahs) {
                     if (!reciter.cacheFile(audioRoot, ayah.ayahIndex).exists()) {
                         missing.add(reciter to ayah)
@@ -184,13 +228,10 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
             phase = ListenPhase.Idle
             refreshDownloads()
 
-            val sessionQueue = ListenInput.sessionPlaylist(
-                ayahs,
-                range.selectedReciters,
-                range.sessionMode,
-                range.chunkSize,
-            )
-            val finalQueue = ListenInput.playlist(sessionQueue, range.repeatEach, range.repeatAll)
+            val finalQueue = ListenInput.buildPlaybackQueue(ayahs, range)
+            sessionLog = withContext(Dispatchers.IO) {
+                localShared.rememberListenSession(ListenSessionRecord.fromRange(range))
+            }
             play(finalQueue)
         }
     }
