@@ -56,6 +56,18 @@ class ListenPresetStoreTest {
     }
 
     @Test
+    fun `save and load preserves form fields`() {
+        val preset = preset("persist", ayah = 3, createdAt = 42)
+        store.remember(preset)
+        val loaded = ListenPresetStore(
+            ApplicationProvider.getApplicationContext<Application>()
+                .getSharedPreferences("listen_preset_test", 0),
+        ).load()
+        assertEquals(1, loaded.size)
+        assertEquals(preset.toForm(), loaded.first().toForm())
+    }
+
+    @Test
     fun `remove drops one preset`() {
         val a = preset("a", createdAt = 1)
         val b = preset("b", createdAt = 2)

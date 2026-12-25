@@ -20,6 +20,12 @@ class LocalShared(context: Application) {
     fun removeListenMemorizationPreset(id: String): List<ListenMemorizationPreset> =
         listenPresetStore.remove(id)
 
+    var listenMemorizationGuideSeen: Boolean
+        get() = preferences.getBoolean(LISTEN_MEM_GUIDE_SEEN, false)
+        set(seen) {
+            preferences.edit().putBoolean(LISTEN_MEM_GUIDE_SEEN, seen).apply()
+        }
+
     fun addLatestread(index: Int) {
         preferences.edit().putInt(Constants.LAST_INDEX, index).apply()
     }
@@ -162,6 +168,7 @@ class LocalShared(context: Application) {
     private companion object {
         const val HIGHLIGHTED_AYAHS = "highlighted_ayahs"
         const val LISTEN_RECITER = "listen_reciter"
+        const val LISTEN_MEM_GUIDE_SEEN = "listen_memorization_guide_seen"
         const val PLAYBACK_SPEED = "playback_speed"
         const val MUSHAF_HEADER_STYLE = "mushaf_header_style"
         const val MUSHAF_PAGE_FRAME = "mushaf_page_frame"

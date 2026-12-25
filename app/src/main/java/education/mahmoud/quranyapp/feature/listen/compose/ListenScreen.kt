@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,11 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
@@ -35,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -45,7 +41,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -66,16 +61,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.feature.home_Activity.compose.SafeInsets
 import education.mahmoud.quranyapp.feature.home_Activity.compose.paddingExceptBottom
 import education.mahmoud.quranyapp.feature.gotoscreen.GoToInput
-import education.mahmoud.quranyapp.feature.home_Activity.compose.QuranFont
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.ListenInput
 import education.mahmoud.quranyapp.feature.listen.ListenMemorizationPreset
@@ -86,7 +78,6 @@ import education.mahmoud.quranyapp.feature.listen.Reciter
 import education.mahmoud.quranyapp.feature.listen.ReciterDownloads
 import education.mahmoud.quranyapp.feature.listen.SessionMode
 import androidx.compose.ui.platform.testTag
-import education.mahmoud.quranyapp.feature.setting.compose.SectionHeader
 import education.mahmoud.quranyapp.feature.setting.compose.SettingsCard
 private const val SURA_WEIGHT = 1.6f
 
@@ -119,6 +110,12 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
             viewModel.consumeMessage()
             snackbar.showSnackbar(context.getString(message))
         }
+    }
+
+    if (viewModel.showMemorizationGuide) {
+        ListenMemorizationGuideDialog(
+            onDismiss = { viewModel.dismissMemorizationGuide(markSeen = true) },
+        )
     }
 
     Scaffold(
@@ -157,7 +154,13 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             when (val phase = viewModel.phase) {
-                is ListenPhase.Playing -> PlayerCard(phase, viewModel)
+                is ListenPhase.Playing -> ListenPlayerCard(
+                    phase = phase,
+                    onPrevious = viewModel::previous,
+                    onTogglePlayPause = viewModel::togglePlayPause,
+                    onNext = viewModel::next,
+                    onStop = viewModel::stop,
+                )
                 else -> {
                     if (phase is ListenPhase.Downloading) {
                         Spacer(Modifier.height(12.dp))
@@ -173,6 +176,8 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
                         onToggleReciter = viewModel::toggleReciter,
                         onApplyPreset = viewModel::applyMemorizationPreset,
                         onRemovePreset = viewModel::removeMemorizationPreset,
+                        onOpenMemorizationGuide = viewModel::openMemorizationGuide,
+                        suraName = viewModel::suraName,
                         enabled = phase !is ListenPhase.Downloading,
                     )
                     Spacer(Modifier.height(20.dp))
@@ -198,40 +203,66 @@ internal fun ListenSelectionForm(
     errors: ListenInput.Errors,
     memorizationPresets: List<ListenMemorizationPreset>,
     ayahCount: (Int) -> Int,
+    suraName: (Int) -> String,
     onFormChange: (ListenInput.Form) -> Unit,
     onToggleReciter: (Reciter) -> Unit,
     onApplyPreset: (ListenMemorizationPreset) -> Unit,
     onRemovePreset: (String) -> Unit,
+    onOpenMemorizationGuide: () -> Unit,
     enabled: Boolean,
 ) {
     val startMax = ayahCount(form.startSura)
     val endMax = ayahCount(form.endSura)
 
-    SectionHeader(R.string.listen_mode)
+    ListenSectionHeader(
+        R.string.listen_mode,
+        onHelp = if (form.listenMode == ListenMode.MEMORIZATION) onOpenMemorizationGuide else null,
+    )
     SettingsCard {
-        Column(Modifier.padding(16.dp).testTag("listen_mode_card")) {
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("listen_mode_card"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             ListenMode.values().forEach { mode ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = enabled) {
+                            if (enabled) onFormChange(form.copy(listenMode = mode))
+                        }
+                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                ) {
                     RadioButton(
                         selected = form.listenMode == mode,
                         onClick = { if (enabled) onFormChange(form.copy(listenMode = mode)) },
                         enabled = enabled,
                     )
-                    Text(
-                        stringResource(
-                            when (mode) {
-                                ListenMode.STANDARD -> R.string.listen_mode_standard
-                                ListenMode.MEMORIZATION -> R.string.listen_mode_memorization
-                            },
-                        ),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+                    Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
+                        Text(
+                            stringResource(
+                                when (mode) {
+                                    ListenMode.STANDARD -> R.string.listen_mode_standard
+                                    ListenMode.MEMORIZATION -> R.string.listen_mode_memorization
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (mode == ListenMode.MEMORIZATION) {
+                            Text(
+                                stringResource(R.string.listen_mode_memorization_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 
-    SectionHeader(R.string.listen_reciter)
+    ListenSectionHeader(R.string.listen_reciter)
     SettingsCard {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.listen_pick_reciters), style = MaterialTheme.typography.titleMedium)
@@ -266,12 +297,7 @@ internal fun ListenSelectionForm(
     }
 
     if (form.listenMode == ListenMode.STANDARD) {
-        Text(
-            stringResource(R.string.listen_session_mode),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
-        )
+        ListenSectionHeader(R.string.listen_session_mode)
         SettingsCard {
             Column(Modifier.padding(16.dp)) {
                 SessionMode.values().forEach { mode ->
@@ -309,7 +335,7 @@ internal fun ListenSelectionForm(
         }
     }
 
-    SectionHeader(R.string.listen_from)
+    ListenSectionHeader(R.string.listen_from)
     SettingsCard {
         SuraAyahRow(
             suras = suras,
@@ -324,7 +350,7 @@ internal fun ListenSelectionForm(
         )
     }
 
-    SectionHeader(R.string.listen_to)
+    ListenSectionHeader(R.string.listen_to)
     SettingsCard {
         SuraAyahRow(
             suras = suras,
@@ -354,7 +380,7 @@ internal fun ListenSelectionForm(
     }
 
     if (form.listenMode == ListenMode.STANDARD) {
-        SectionHeader(R.string.listen_repeat)
+        ListenSectionHeader(R.string.listen_repeat)
         SettingsCard {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 NumberInput(
@@ -378,143 +404,59 @@ internal fun ListenSelectionForm(
             }
         }
     } else {
-        SectionHeader(R.string.listen_repeat)
+        ListenSectionHeader(R.string.listen_repeat, onHelp = onOpenMemorizationGuide)
+        Text(
+            stringResource(R.string.listen_mem_repeat_section_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            fontFamily = FontFamily.Default,
+        )
         SettingsCard {
             Column(
                 Modifier.padding(16.dp).testTag("listen_memorization_repeats"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                NumberInput(
-                    value = form.memAyahRepeat,
-                    onValue = { onFormChange(form.copy(memAyahRepeat = it)) },
-                    label = stringResource(R.string.listen_mem_ayah_repeat),
-                    hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                    isError = errors.memAyahRepeat,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                NumberInput(
-                    value = form.memGroupRepeat,
-                    onValue = { onFormChange(form.copy(memGroupRepeat = it)) },
-                    label = stringResource(R.string.listen_mem_group_repeat),
-                    hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                    isError = errors.memGroupRepeat,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                NumberInput(
-                    value = form.memRangeRepeat,
-                    onValue = { onFormChange(form.copy(memRangeRepeat = it)) },
-                    label = stringResource(R.string.listen_mem_range_repeat),
-                    hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                    isError = errors.memRangeRepeat,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        if (memorizationPresets.isNotEmpty()) {
-            SectionHeader(R.string.listen_mem_presets)
-            SettingsCard {
-                Column(Modifier.padding(vertical = 8.dp).testTag("listen_mem_presets")) {
-                    memorizationPresets.forEachIndexed { index, preset ->
-                        if (index > 0) Divider(Modifier.padding(horizontal = 16.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    stringResource(
-                                        R.string.listen_mem_preset_summary,
-                                        preset.startSura,
-                                        preset.startAyah,
-                                        preset.endSura,
-                                        preset.endAyah,
-                                        preset.ayahRepeat,
-                                        preset.groupRepeat,
-                                        preset.rangeRepeat,
-                                    ),
-                                    style = numberStyle(),
-                                )
-                                Text(
-                                    stringResource(Reciter.fromId(preset.reciterId).nameRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            TextButton(onClick = { if (enabled) onApplyPreset(preset) }, enabled = enabled) {
-                                Text(stringResource(R.string.listen_mem_apply_preset))
-                            }
-                            IconButton(onClick = { if (enabled) onRemovePreset(preset.id) }, enabled = enabled) {
-                                Icon(
-                                    Icons.Filled.Delete,
-                                    contentDescription = stringResource(R.string.downloads_delete),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayerCard(phase: ListenPhase.Playing, viewModel: ListenViewModel) {
-    SettingsCard {
-        Column(
-            Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                stringResource(phase.currentReciter.nameRes),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                "${phase.suraName} · ${phase.ayah.ayahInSurahIndex}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                phase.ayah.text,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = QuranFont,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 40.sp,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = viewModel::previous) {
-                    Icon(Icons.Filled.SkipPrevious, contentDescription = null)
-                }
-                FilledIconButton(
-                    onClick = viewModel::togglePlayPause,
-                    modifier = Modifier.size(64.dp),
-                ) {
-                    Icon(
-                        if (phase.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp),
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberInput(
+                        value = form.memAyahRepeat,
+                        onValue = { onFormChange(form.copy(memAyahRepeat = it)) },
+                        label = stringResource(R.string.listen_mem_ayah_repeat),
+                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                        isError = errors.memAyahRepeat,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                    NumberInput(
+                        value = form.memGroupRepeat,
+                        onValue = { onFormChange(form.copy(memGroupRepeat = it)) },
+                        label = stringResource(R.string.listen_mem_group_repeat),
+                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                        isError = errors.memGroupRepeat,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                    NumberInput(
+                        value = form.memRangeRepeat,
+                        onValue = { onFormChange(form.copy(memRangeRepeat = it)) },
+                        label = stringResource(R.string.listen_mem_range_repeat),
+                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                        isError = errors.memRangeRepeat,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                IconButton(onClick = viewModel::next) {
-                    Icon(Icons.Filled.SkipNext, contentDescription = null)
-                }
-            }
-            OutlinedButton(onClick = viewModel::stop) {
-                Icon(Icons.Filled.Stop, contentDescription = null)
-                Text("إيقاف", modifier = Modifier.padding(start = 8.dp))
             }
         }
+
+        MemorizationHistorySection(
+            presets = memorizationPresets,
+            suraName = suraName,
+            enabled = enabled,
+            onUse = onApplyPreset,
+            onDelete = onRemovePreset,
+            onHelp = onOpenMemorizationGuide,
+        )
     }
 }
 
@@ -598,7 +540,7 @@ internal fun DownloadsSection(
     var pending by remember { mutableStateOf<Pair<Boolean, Reciter?>?>(null) }
     fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
 
-    SectionHeader(R.string.downloads_title)
+    ListenSectionHeader(R.string.downloads_title)
     SettingsCard {
         Column(Modifier.padding(vertical = 8.dp)) {
             if (downloads.isEmpty()) {

@@ -83,6 +83,9 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     var message by mutableStateOf<Int?>(null)
         private set
 
+    var showMemorizationGuide by mutableStateOf(false)
+        private set
+
     private val controllerFuture: ListenableFuture<MediaController> = MediaController.Builder(
         app,
         SessionToken(app, ComponentName(app, QuranPlaybackService::class.java)),
@@ -136,10 +139,18 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     fun updateForm(newForm: ListenInput.Form) {
         val previous = form
-        form = if (newForm.startSura != previous.startSura && newForm.endSura < newForm.startSura) {
+        val resolved = if (newForm.startSura != previous.startSura && newForm.endSura < newForm.startSura) {
             newForm.copy(endSura = newForm.startSura)
         } else {
             newForm
+        }
+        form = resolved
+        if (
+            resolved.listenMode == ListenMode.MEMORIZATION &&
+            previous.listenMode != ListenMode.MEMORIZATION &&
+            !localShared.listenMemorizationGuideSeen
+        ) {
+            showMemorizationGuide = true
         }
     }
 
@@ -159,7 +170,21 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     fun applyMemorizationPreset(preset: ListenMemorizationPreset) {
         form = preset.toForm()
+        message = R.string.listen_mem_preset_applied
     }
+
+    fun openMemorizationGuide() {
+        showMemorizationGuide = true
+    }
+
+    fun dismissMemorizationGuide(markSeen: Boolean = true) {
+        if (markSeen) {
+            localShared.listenMemorizationGuideSeen = true
+        }
+        showMemorizationGuide = false
+    }
+
+    fun suraName(index: Int): String = suras.firstOrNull { it.index == index }?.name.orEmpty()
 
     fun removeMemorizationPreset(id: String) {
         viewModelScope.launch {
