@@ -18,6 +18,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.QuranRepository
+import education.mahmoud.quranyapp.datalayer.local.LocalShared
 import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.playback.PlaybackQueue
@@ -59,6 +60,7 @@ sealed class ListenPhase {
 class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     private val repository: QuranRepository by inject()
+    private val localShared: LocalShared by inject()
     private val http: OkHttpClient by inject()
     private val audioRoot: File = app.getExternalFilesDir("audio") ?: File(app.filesDir, "audio")
     private val downloader by lazy { AudioDownloader(http, audioRoot) }
@@ -67,6 +69,8 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     var suras by mutableStateOf<List<SuraItem>>(emptyList())
         private set
     var form by mutableStateOf(ListenInput.Form())
+        private set
+    var memorizationPresets by mutableStateOf<List<ListenMemorizationPreset>>(emptyList())
         private set
     var phase by mutableStateOf<ListenPhase>(ListenPhase.Idle)
         private set
@@ -110,6 +114,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     init {
         viewModelScope.launch {
             suras = withContext(Dispatchers.IO) { repository.suras }
+            memorizationPresets = withContext(Dispatchers.IO) { localShared.loadListenMemorizationPresets() }
             publishPlaying()
         }
         refreshDownloads()
@@ -152,6 +157,16 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         message = null
     }
 
+    fun applyMemorizationPreset(preset: ListenMemorizationPreset) {
+        form = preset.toForm()
+    }
+
+    fun removeMemorizationPreset(id: String) {
+        viewModelScope.launch {
+            memorizationPresets = withContext(Dispatchers.IO) { localShared.removeListenMemorizationPreset(id) }
+        }
+    }
+
     fun start() {
         val (range, _) = validation()
         if (range == null || suras.isEmpty()) return
@@ -162,7 +177,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
             val ayahs = withContext(Dispatchers.IO) { repository.getAyahSInRange(first, last) }
 
             val missing = mutableListOf<Pair<Reciter, AyahItem>>()
-            for (reciter in range.selectedReciters) {
+            for (reciter in ListenInput.recitersForDownload(range)) {
                 for (ayah in ayahs) {
                     if (!reciter.cacheFile(audioRoot, ayah.ayahIndex).exists()) {
                         missing.add(reciter to ayah)
@@ -184,13 +199,12 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
             phase = ListenPhase.Idle
             refreshDownloads()
 
-            val sessionQueue = ListenInput.sessionPlaylist(
-                ayahs,
-                range.selectedReciters,
-                range.sessionMode,
-                range.chunkSize,
-            )
-            val finalQueue = ListenInput.playlist(sessionQueue, range.repeatEach, range.repeatAll)
+            val finalQueue = ListenInput.buildPlaybackQueue(ayahs, range)
+            if (range.listenMode == ListenMode.MEMORIZATION) {
+                memorizationPresets = withContext(Dispatchers.IO) {
+                    localShared.rememberListenMemorizationPreset(ListenMemorizationPreset.fromRange(range))
+                }
+            }
             play(finalQueue)
         }
     }

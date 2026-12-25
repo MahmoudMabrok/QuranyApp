@@ -3,11 +3,22 @@ package education.mahmoud.quranyapp.datalayer.local
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import education.mahmoud.quranyapp.feature.listen.ListenMemorizationPreset
+import education.mahmoud.quranyapp.feature.listen.ListenPresetStore
 import education.mahmoud.quranyapp.feature.listen.playback.PlaybackSpeed
 import education.mahmoud.quranyapp.utils.Constants
 
 class LocalShared(context: Application) {
     private val preferences: SharedPreferences = context.getSharedPreferences("quran_data", Context.MODE_PRIVATE)
+    private val listenPresetStore = ListenPresetStore(preferences)
+
+    fun loadListenMemorizationPresets(): List<ListenMemorizationPreset> = listenPresetStore.load()
+
+    fun rememberListenMemorizationPreset(preset: ListenMemorizationPreset): List<ListenMemorizationPreset> =
+        listenPresetStore.remember(preset)
+
+    fun removeListenMemorizationPreset(id: String): List<ListenMemorizationPreset> =
+        listenPresetStore.remove(id)
 
     fun addLatestread(index: Int) {
         preferences.edit().putInt(Constants.LAST_INDEX, index).apply()

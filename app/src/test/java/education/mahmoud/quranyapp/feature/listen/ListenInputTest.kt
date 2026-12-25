@@ -18,6 +18,7 @@ class ListenInputTest {
         assertEquals(
             ListenInput.Range(
                 2, 1, 2, 286, 1, 1,
+                ListenMode.STANDARD, 1, 1, 1,
                 SessionMode.CHUNK, ListenInput.DEFAULT_CHUNK_SIZE, listOf(Reciter.ALAFASY),
             ),
             range,
@@ -40,6 +41,18 @@ class ListenInputTest {
     }
 
     @Test
+    fun `memorization repeat fields are validated`() {
+        val (_, errors) = ListenInput.validate(
+            ListenInput.Form(
+                listenMode = ListenMode.MEMORIZATION,
+                memAyahRepeat = "0",
+            ),
+            ayahCount,
+        )
+        assertTrue(errors.memAyahRepeat)
+    }
+
+    @Test
     fun `global index adds previous suras`() {
         assertEquals(1, ListenInput.globalIndex(ayahCount, 1, 1))
         assertEquals(8, ListenInput.globalIndex(ayahCount, 2, 1))
@@ -49,6 +62,66 @@ class ListenInputTest {
     @Test
     fun `playlist repeats each ayah then the whole range`() {
         assertEquals(listOf(1, 1, 2, 2, 1, 1, 2, 2), ListenInput.playlist(listOf(1, 2), 2, 2))
+    }
+
+    @Test
+    fun `memorization playlist matches the confirmed three ayah example`() {
+        val ayahs = listOf(1, 2, 3)
+        val once = ListenInput.memorizationPlaylist(ayahs, ayahRepeat = 5, groupRepeat = 2, rangeRepeat = 1)
+        val expectedOnce = buildList {
+            repeat(5) { add(1) }
+            repeat(5) { add(2) }
+            repeat(2) {
+                add(1)
+                add(2)
+            }
+            repeat(5) { add(3) }
+            repeat(2) {
+                add(1)
+                add(2)
+                add(3)
+            }
+        }
+        assertEquals(expectedOnce, once)
+
+        val full = ListenInput.memorizationPlaylist(ayahs, 5, 2, 2)
+        assertEquals(expectedOnce + expectedOnce, full)
+    }
+
+    @Test
+    fun `memorization single ayah only repeats ayah and range`() {
+        assertEquals(
+            listOf(9, 9, 9),
+            ListenInput.memorizationPlaylist(listOf(9), ayahRepeat = 3, groupRepeat = 2, rangeRepeat = 1),
+        )
+        assertEquals(
+            listOf(9, 9, 9, 9, 9, 9),
+            ListenInput.memorizationPlaylist(listOf(9), 3, 2, 2),
+        )
+    }
+
+    @Test
+    fun `memorization crosses surahs by ayah list order`() {
+        val lastFatiha = AyahItem(ayahIndex = 7, surahIndex = 1, ayahInSurahIndex = 7, text = "a")
+        val firstBaqarah = AyahItem(ayahIndex = 8, surahIndex = 2, ayahInSurahIndex = 1, text = "b")
+        val reciter = Reciter.ALAFASY
+        val range = ListenInput.Range(
+            1, 7, 2, 1,
+            1, 1,
+            ListenMode.MEMORIZATION,
+            2, 1, 1,
+            SessionMode.CHUNK, 10, listOf(reciter),
+        )
+        val queue = ListenInput.buildPlaybackQueue(listOf(lastFatiha, firstBaqarah), range)
+        val keys = queue.map { it.first.ayahIndex to it.second }
+        assertEquals(
+            listOf(
+                7 to reciter, 7 to reciter,
+                8 to reciter, 8 to reciter,
+                7 to reciter, 8 to reciter,
+            ),
+            keys,
+        )
     }
 
     @Test
@@ -89,5 +162,17 @@ class ListenInputTest {
             listOf(a1 to Reciter.ALAFASY, a1 to Reciter.HUSARY, a2 to Reciter.ALAFASY, a2 to Reciter.HUSARY),
             ListenInput.sessionPlaylist(listOf(a1, a2), reciters, SessionMode.PER_AYAH, 5),
         )
+    }
+
+    @Test
+    fun `memorization download uses first reciter only`() {
+        val range = ListenInput.Range(
+            1, 1, 1, 3,
+            1, 1,
+            ListenMode.MEMORIZATION,
+            5, 2, 2,
+            SessionMode.PER_AYAH, 10, reciters,
+        )
+        assertEquals(listOf(Reciter.ALAFASY), ListenInput.recitersForDownload(range))
     }
 }

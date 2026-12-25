@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="listen_mode">Listening mode</string>
+    <string name="listen_mode_standard">Standard listen</string>
+    <string name="listen_mode_memorization">Memorization mode</string>
+    <string name="listen_mem_ayah_repeat">Ayah repeat</string>
+    <string name="listen_mem_group_repeat">Group repeat</string>
+    <string name="listen_mem_range_repeat">Range repeat</string>
+    <string name="listen_mem_multi_reciter_hint">Memorization uses only the first selected reciter</string>
+    <string name="listen_mem_presets">Previous memorization sessions</string>
+    <string name="listen_mem_preset_summary">%1$d:%2$d — %3$d:%4$d · %5$d/%6$d/%7$d</string>
+    <string name="listen_mem_apply_preset">Apply</string>
+    <string name="listen_session_mode">Session mode</string>
+    <string name="listen_session_chunk">Each reciter reads a chunk of ayahs</string>
+    <string name="listen_session_full">Each reciter reads the full range</string>
+    <string name="listen_session_per_ayah">All reciters read each ayah</string>
+    <string name="listen_chunk_size">Ayahs per reciter</string>
+    <string name="listen_pick_reciters">Choose reciters</string>
+    <string name="listen_min_reciter">Select at least one reciter</string>
+</resources>
