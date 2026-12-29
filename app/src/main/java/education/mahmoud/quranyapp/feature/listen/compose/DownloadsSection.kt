@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.DownloadDeletion
@@ -173,6 +175,8 @@ private fun DeleteDialog(target: DownloadDeletion, onDismiss: () -> Unit, onConf
     var to by remember(target) { mutableStateOf(range?.to?.toString().orEmpty()) }
     val choice = range?.copy(from = from.toIntOrNull() ?: 0, to = to.toIntOrNull() ?: 0)
     AlertDialog(
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 20.dp).widthIn(max = 560.dp).fillMaxWidth(),
         onDismissRequest = onDismiss,
         text = {
             when (target) {
