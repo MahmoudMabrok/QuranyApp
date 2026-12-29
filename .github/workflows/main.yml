@@ -1,31 +1,43 @@
-name: Qurany 4.4.1 internal testing
-on:
-  push:
-    branches: ['internal/qurany-4.4.1-pr185']
+name: Deploy to Play store
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
   packages: read
 
-concurrency:
-  group: qurany-internal-4-4-1
-  cancel-in-progress: false
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.2.0) — used for Android versionName and iOS MARKETING_VERSION'
+        required: true
+        default: ''
+      track:
+        description: 'Google Play track'
+        required: true
+        type: choice
+        default: 'internal'
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      submit_for_review:
+        description: 'Submit for review (uncheck to upload only)'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
 
   deploy-android:
-    name: Deploy 4.4.1 to internal testing
-    if: github.event.before == 'e0ccb54d155804a852dc212a3c42fe31a485a34b' && github.run_attempt == 1
-    timeout-minutes: 30
+    name: Deploy Android → Google Play
     runs-on: ubuntu-latest
     outputs:
       version_code: ${{ steps.set_version.outputs.new_code }}
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: 'c0c4f5de6212c0eba86f258155f2d1d8f59e9b61'
-          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -36,7 +48,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: true
+          cache-read-only: false
 
       - name: Install Python deps for Play version lookup
         run: pip install --quiet google-auth google-api-python-client
@@ -47,40 +59,17 @@ jobs:
           PACKAGE_NAME: education.mahmoud.quranyapp
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          python3 - <<'PYTHON'
-          import json, os
-          from google.oauth2 import service_account
-          from googleapiclient.discovery import build
-          credentials = service_account.Credentials.from_service_account_info(
-              json.loads(os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"]),
-              scopes=["https://www.googleapis.com/auth/androidpublisher"],
-          )
-          edits = build("androidpublisher", "v3", credentials=credentials, cache_discovery=False).edits()
-          package = os.environ["PACKAGE_NAME"]
-          edit = edits.insert(packageName=package, body={}).execute()["id"]
-          try:
-              params = dict(packageName=package, editId=edit)
-              tracks = edits.tracks().list(**params).execute().get("tracks", [])
-              published = [int(c) for t in tracks for r in t.get("releases", []) for c in r.get("versionCodes", [])]
-              bundles = edits.bundles().list(**params).execute().get("bundles", [])
-              apks = edits.apks().list(**params).execute().get("apks", [])
-              artifacts = [int(a["versionCode"]) for a in bundles + apks]
-              print("Highest active versionCode:", max(published, default=0))
-              print("Highest uploaded versionCode:", max(artifacts, default=0))
-              # Play explicitly rejected 80 as previously used.
-              latest = max([80] + published + artifacts)
-              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                  print(f"latest={latest}", file=out)
-          finally:
-              edits.delete(packageName=package, editId=edit).execute()
-          PYTHON
+          set -euo pipefail
+          LATEST=$(python .github/scripts/get-play-latest-version-code.py)
+          echo "latest play versionCode: $LATEST"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
 
       - name: Set Play versionName and versionCode
         id: set_version
         env:
           PLAY_LATEST: ${{ steps.play_version.outputs.latest }}
         run: |
-          VERSION_NAME="4.4.1"
+          VERSION_NAME="${{ github.event.inputs.version_name }}"
           if [ -z "$VERSION_NAME" ]; then
             echo "version_name is required" >&2
             exit 1
@@ -114,7 +103,7 @@ jobs:
             echo "| versionCode (play latest) | — | \`$PLAY_LATEST\` |"
             echo "| versionName | — | \`$VERSION_NAME\` |"
             echo ""
-            echo "**Track:** \`internal\`"
+            echo "**Track:** \`${{ github.event.inputs.track }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # - name: Decode google-services.json
@@ -158,33 +147,116 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: education.mahmoud.quranyapp
           releaseFiles: app/build/outputs/bundle/release/app-release.aab
-          track: internal
-          status: completed
+          track: ${{ github.event.inputs.track }}
+          status: ${{ github.event.inputs.submit_for_review == 'true' && 'completed' || 'draft' }}
 
-      - name: Verify internal release in Google Play
-        env:
-          PACKAGE_NAME: education.mahmoud.quranyapp
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          EXPECTED_CODE: ${{ steps.set_version.outputs.new_code }}
+  commit-version-bump:
+    name: Commit version bump
+    runs-on: ubuntu-latest
+    needs: [deploy-android]
+    if: always() && needs.deploy-android.result == 'success'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Apply version bumps for succeeded jobs
         run: |
-          python3 - <<'PYTHON'
-          import json, os
-          from google.oauth2 import service_account
-          from googleapiclient.discovery import build
-          credentials = service_account.Credentials.from_service_account_info(
-              json.loads(os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"]),
-              scopes=["https://www.googleapis.com/auth/androidpublisher"],
-          )
-          edits = build("androidpublisher", "v3", credentials=credentials, cache_discovery=False).edits()
-          package = os.environ["PACKAGE_NAME"]
-          code = os.environ["EXPECTED_CODE"]
-          edit = edits.insert(packageName=package, body={}).execute()["id"]
-          try:
-              track = edits.tracks().get(packageName=package, editId=edit, track="internal").execute()
-              if not any(r.get("status") == "completed" and code in map(str, r.get("versionCodes", []))
-                         for r in track.get("releases", [])):
-                  raise SystemExit("Expected version is not active on internal")
-              print(f"Verified internal 4.4.1 versionCode {code} completed")
-          finally:
-              edits.delete(packageName=package, editId=edit).execute()
-          PYTHON
+          VERSION_NAME="${{ github.event.inputs.version_name }}"
+
+          {
+            echo "## 🏷️ Committed version dump"
+            echo ""
+            echo "**Version name:** \`$VERSION_NAME\`"
+            echo ""
+            echo "| Platform | Field | Old | New |"
+            echo "|----------|-------|-----|-----|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ needs.deploy-android.result }}" = "success" ]; then
+            VERSION_NAME="${{ github.event.inputs.version_name }}"
+            # Persist the versionCode actually deployed (play latest + 1).
+            DEPLOYED_CODE="${{ needs.deploy-android.outputs.version_code }}"
+            if [ -n "$DEPLOYED_CODE" ]; then
+              VERSION_CODE_BASE="$DEPLOYED_CODE"
+              VERSION_CODE_STEP=0
+            else
+              VERSION_CODE_STEP=0
+            fi
+            export VERSION_CODE_BASE VERSION_CODE_STEP
+            # shellcheck disable=SC1091
+            source .github/scripts/bump-android-version.sh
+            bump_android_version
+            echo "Android versionCode: $NEW_CODE"
+            echo "ANDROID_VERSION_CODE=$NEW_CODE" >> "$GITHUB_ENV"
+            echo "| Android | versionCode | \`$CURRENT_CODE\` | \`$NEW_CODE\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Android | versionName | — | \`$VERSION_NAME\` |" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Android deploy failed — skipping Android version bump"
+            echo "| Android | — | _skipped (deploy failed)_ | |" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "${{ needs.deploy-ios.result }}" = "success" ]; then
+            PBXPROJ="iosApp/iosApp.xcodeproj/project.pbxproj"
+            CURRENT_BUILD=$(grep 'CURRENT_PROJECT_VERSION' "$PBXPROJ" | head -1 | grep -o '[0-9]*')
+            NEW_BUILD=$((CURRENT_BUILD + 1))
+            sed -i "s/CURRENT_PROJECT_VERSION = $CURRENT_BUILD/CURRENT_PROJECT_VERSION = $NEW_BUILD/g" "$PBXPROJ"
+            sed -i "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = $VERSION_NAME/g" "$PBXPROJ"
+            echo "iOS build: $CURRENT_BUILD → $NEW_BUILD"
+            echo "| iOS | CURRENT_PROJECT_VERSION | \`$CURRENT_BUILD\` | \`$NEW_BUILD\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| iOS | MARKETING_VERSION | — | \`$VERSION_NAME\` |" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "iOS deploy failed — skipping iOS version bump"
+          fi
+
+          echo "Version name: $VERSION_NAME"
+
+      - name: Commit versionName via force push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          name="${{ github.event.inputs.version_name }}"
+          git commit -m "chore: set versionName to ${name} [skip version]"
+          # Force push the version bump directly to the target branch instead of
+          # opening a pull request.
+          git push --force origin "HEAD:${{ github.ref_name }}"
+
+      - name: Create GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ github.event.inputs.version_name }}"
+          ANDROID="${{ needs.deploy-android.result }}"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+
+          {
+            echo "## v${VERSION}"
+            echo "- **Version name:** ${VERSION}"
+            if [ -n "${ANDROID_VERSION_CODE:-}" ]; then echo "- **Version code:** ${ANDROID_VERSION_CODE}"; fi
+            if [ "$ANDROID" = "success" ]; then
+              echo "- ✅ Android published to Google Play (${{ github.event.inputs.track }})"
+            else
+              echo "- ❌ Android deploy failed"
+            fi
+          } > "$NOTES_FILE"
+
+          # Re-running a version (or deploying the same version from another branch)
+          # must not fail the job on "Release.tag_name already exists".
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "Release v${VERSION} already exists - updating its notes"
+            gh release edit "v${VERSION}" --notes-file "$NOTES_FILE"
+          else
+            gh release create "v${VERSION}" \
+              --title "v${VERSION}" \
+              --notes-file "$NOTES_FILE" \
+              --target "${{ github.ref_name }}"
+          fi
