@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
 import education.mahmoud.quranyapp.feature.listen.compose.ListenMushaf
+import education.mahmoud.quranyapp.feature.showSuraAyas.mushaftext.MushafPageTurn
+import education.mahmoud.quranyapp.feature.showSuraAyas.mushaftext.MushafReaderSettings
 import education.mahmoud.quranyapp.feature.showSuraAyas.mushaftext.MushafView
 import io.github.sherifshabans.mushaf.MushafColors
 import org.junit.Assert.assertEquals
@@ -28,7 +30,12 @@ class ListenMushafTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun followsRepeatsAcrossPagesAndReturnsAfterBrowsing() {
+    fun followsRepeatsAcrossPagesAndReturnsAfterBrowsing() = exerciseReader(MushafPageTurn.SLIDE)
+
+    @Test
+    fun followsRepeatsWithCustomPageTurning() = exerciseReader(MushafPageTurn.FLIP)
+
+    private fun exerciseReader(turn: MushafPageTurn) {
         val last = AyahItem(ayahIndex = 1907, surahIndex = 16, ayahInSurahIndex = 6, pageNum = 267, text = "")
         val next = last.copy(ayahIndex = 1908, ayahInSurahIndex = 7, pageNum = 268)
         val queue = ListenInput.memorizationPlaylist(listOf(last, next), 2, 1, 2)
@@ -52,7 +59,13 @@ class ListenMushafTest {
                     pager = state
                     highlight = ayah.ayahIndex
                 }
-                MushafView(ayah.pageNum, modifier, pagerState = state, playingAyahId = ayah.ayahIndex)
+                MushafView(
+                    startPage = ayah.pageNum,
+                    modifier = modifier,
+                    settings = MushafReaderSettings(pageTurn = turn),
+                    pagerState = state,
+                    playingAyahId = ayah.ayahIndex,
+                )
             }
         }
         fun control(id: Int) = rule.onNodeWithContentDescription(rule.activity.getString(id))

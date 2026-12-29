@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -33,6 +34,8 @@ class ListenActivity : AppCompatActivity() {
                 } else {
                     val reader = remember { MushafReader(this@ListenActivity, ayahs) }
                     QuranyTheme(darkTheme = ayahs.nightModeState) {
+                        // The status bar sits on the paper, unlike the setup form's teal app bar.
+                        SideEffect { EdgeToEdge.setStatusBarIconsDark(this@ListenActivity, !ayahs.nightModeState) }
                         ListenMushaf(
                             phase = playing,
                             paper = reader.colors.paper,

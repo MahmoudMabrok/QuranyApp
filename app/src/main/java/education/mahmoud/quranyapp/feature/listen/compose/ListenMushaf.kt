@@ -26,10 +26,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
@@ -47,6 +50,11 @@ internal fun ListenMushaf(
     onStop: () -> Unit,
     page: @Composable (Modifier, PagerState, AyahItem) -> Unit,
 ) {
+    val skipIcon = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        Modifier.scale(scaleX = -1f, scaleY = 1f)
+    } else {
+        Modifier
+    }
     val pager = rememberMushafPagerState(initialPage = phase.ayah.pageNum)
     val target = (phase.ayah.pageNum - 1).coerceIn(0, pager.pageCount - 1)
     // Repeats can revisit the same ayah. Allow browsing until the next queue step.
@@ -59,7 +67,7 @@ internal fun ListenMushaf(
             Surface(tonalElevation = 3.dp) {
                 Column {
                     LinearProgressIndicator(
-                        progress = (phase.position + 1f) / phase.total,
+                        progress = { (phase.position + 1f) / phase.total },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
@@ -88,7 +96,7 @@ internal fun ListenMushaf(
                             )
                         }
                         IconButton(onClick = onPrevious) {
-                            Icon(Icons.Filled.SkipPrevious, stringResource(R.string.listen_previous))
+                            Icon(Icons.Filled.SkipPrevious, stringResource(R.string.listen_previous), skipIcon)
                         }
                         FilledIconButton(onClick = onTogglePlayPause) {
                             Icon(
@@ -97,7 +105,7 @@ internal fun ListenMushaf(
                             )
                         }
                         IconButton(onClick = onNext, enabled = phase.position + 1 < phase.total) {
-                            Icon(Icons.Filled.SkipNext, stringResource(R.string.listen_next))
+                            Icon(Icons.Filled.SkipNext, stringResource(R.string.listen_next), skipIcon)
                         }
                         IconButton(onClick = onStop) {
                             Icon(Icons.Filled.Stop, stringResource(R.string.listen_stop))
