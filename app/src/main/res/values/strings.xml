@@ -359,6 +359,14 @@
     <string name="downloads_title">التلاوات المحملة</string>
     <string name="downloads_empty">لا توجد تلاوات محملة بعد</string>
     <string name="downloads_summary">%1$d آية · %2$s</string>
+    <string name="downloads_expand">عرض السور والآيات المحمّلة</string>
+    <string name="downloads_collapse">إخفاء السور والآيات</string>
+    <string name="downloads_complete">كاملة · %1$d آية</string>
+    <string name="downloads_ayahs">الآيات %1$s</string>
+    <string name="downloads_delete_reciter">حذف كل تلاوات %1$s</string>
+    <string name="downloads_delete_range">حذف نطاق</string>
+    <string name="downloads_range_confirm">هل تريد حذف %1$s؟</string>
+    <string name="downloads_invalid_range">اختر نطاقًا صحيحًا يحتوي على آيات محمّلة.</string>
     <string name="downloads_total">الإجمالي: %1$s</string>
     <string name="downloads_delete">حذف</string>
     <string name="downloads_delete_all">حذف الكل</string>

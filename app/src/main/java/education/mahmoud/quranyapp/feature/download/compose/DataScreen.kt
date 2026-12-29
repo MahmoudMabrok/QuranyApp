@@ -111,7 +111,7 @@ fun DataScreen(viewModel: DataViewModel, onBack: () -> Unit, onOpenListen: () ->
                 modifier = Modifier.padding(start = 8.dp, top = 8.dp),
             )
 
-            DownloadsSection(viewModel.downloads, enabled = true, onDelete = viewModel::deleteDownloads)
+            DownloadsSection(viewModel.downloads, viewModel.suras, enabled = true, onDelete = viewModel::deleteDownloads)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onOpenListen, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Icon(Icons.Filled.Headphones, contentDescription = null)
