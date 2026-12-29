@@ -162,7 +162,7 @@ class ListenAppearanceShots {
         save("listen-mem-single-reciter-ar.png")
     }
 
-    @Config(qualifiers = "en-rUS-w411dp-h1800dp-420dpi")
+    @Config(qualifiers = "en-rUS-w411dp-h2200dp-420dpi")
     @Test
     fun memorizationLayoutEnglishDeviceLocale() {
         showListenUi {

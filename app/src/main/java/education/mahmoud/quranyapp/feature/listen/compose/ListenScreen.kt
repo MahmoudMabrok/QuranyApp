@@ -350,7 +350,7 @@ internal fun ListenSelectionForm(
                         value = form.chunkSize,
                         onValue = { onFormChange(form.copy(chunkSize = it)) },
                         label = stringResource(R.string.listen_chunk_size),
-                        hint = "10 - 50",
+                        rangeHint = "10 - 50",
                         isError = errors.chunkSize,
                         enabled = enabled,
                         modifier = Modifier.fillMaxWidth(),
@@ -412,7 +412,7 @@ internal fun ListenSelectionForm(
                     value = form.repeatEach,
                     onValue = { onFormChange(form.copy(repeatEach = it)) },
                     label = stringResource(R.string.listen_repeat_each),
-                    hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                    rangeHint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
                     isError = errors.repeatEach,
                     enabled = enabled,
                     modifier = Modifier.weight(1f),
@@ -421,7 +421,7 @@ internal fun ListenSelectionForm(
                     value = form.repeatAll,
                     onValue = { onFormChange(form.copy(repeatAll = it)) },
                     label = stringResource(R.string.listen_repeat_all),
-                    hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
+                    rangeHint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
                     isError = errors.repeatAll,
                     enabled = enabled,
                     modifier = Modifier.weight(1f),
@@ -440,37 +440,39 @@ internal fun ListenSelectionForm(
         SettingsCard {
             Column(
                 Modifier.padding(16.dp).testTag("listen_memorization_repeats"),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberInput(
-                        value = form.memAyahRepeat,
-                        onValue = { onFormChange(form.copy(memAyahRepeat = it)) },
-                        label = stringResource(R.string.listen_mem_ayah_repeat),
-                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                        isError = errors.memAyahRepeat,
-                        enabled = enabled,
-                        modifier = Modifier.weight(1f),
-                    )
-                    NumberInput(
-                        value = form.memGroupRepeat,
-                        onValue = { onFormChange(form.copy(memGroupRepeat = it)) },
-                        label = stringResource(R.string.listen_mem_group_repeat),
-                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                        isError = errors.memGroupRepeat,
-                        enabled = enabled,
-                        modifier = Modifier.weight(1f),
-                    )
-                    NumberInput(
-                        value = form.memRangeRepeat,
-                        onValue = { onFormChange(form.copy(memRangeRepeat = it)) },
-                        label = stringResource(R.string.listen_mem_range_repeat),
-                        hint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT),
-                        isError = errors.memRangeRepeat,
-                        enabled = enabled,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                val rangeHint = stringResource(R.string.goto_range, 1, ListenInput.MAX_REPEAT)
+                NumberInput(
+                    value = form.memAyahRepeat,
+                    onValue = { onFormChange(form.copy(memAyahRepeat = it)) },
+                    label = stringResource(R.string.listen_mem_ayah_repeat),
+                    fieldDescription = stringResource(R.string.listen_mem_ayah_repeat_hint),
+                    rangeHint = rangeHint,
+                    isError = errors.memAyahRepeat,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                NumberInput(
+                    value = form.memGroupRepeat,
+                    onValue = { onFormChange(form.copy(memGroupRepeat = it)) },
+                    label = stringResource(R.string.listen_mem_group_repeat),
+                    fieldDescription = stringResource(R.string.listen_mem_group_repeat_hint),
+                    rangeHint = rangeHint,
+                    isError = errors.memGroupRepeat,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                NumberInput(
+                    value = form.memRangeRepeat,
+                    onValue = { onFormChange(form.copy(memRangeRepeat = it)) },
+                    label = stringResource(R.string.listen_mem_range_repeat),
+                    fieldDescription = stringResource(R.string.listen_mem_range_repeat_hint),
+                    rangeHint = rangeHint,
+                    isError = errors.memRangeRepeat,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
@@ -520,7 +522,15 @@ private fun SuraAyahRow(
                 }
             }
         }
-        NumberInput(ayah, onAyah, ayahLabel, hint, error, enabled, Modifier.weight(1f))
+        NumberInput(
+            value = ayah,
+            onValue = onAyah,
+            label = ayahLabel,
+            rangeHint = hint,
+            isError = error,
+            enabled = enabled,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -529,16 +539,28 @@ private fun NumberInput(
     value: String,
     onValue: (String) -> Unit,
     label: String,
-    hint: String,
+    rangeHint: String,
     isError: Boolean,
     enabled: Boolean,
     modifier: Modifier,
+    fieldDescription: String? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = { onValue(GoToInput.sanitize(it)) },
-        label = { Text(label) },
-        supportingText = { Text(hint) },
+        label = { Text(label, fontFamily = FontFamily.Default) },
+        supportingText = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (!fieldDescription.isNullOrBlank()) {
+                    Text(
+                        fieldDescription,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Default,
+                    )
+                }
+                Text(rangeHint, fontFamily = FontFamily.Default)
+            }
+        },
         isError = isError,
         enabled = enabled,
         singleLine = true,
