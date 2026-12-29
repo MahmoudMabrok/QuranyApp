@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +71,6 @@ import education.mahmoud.quranyapp.feature.home_Activity.compose.paddingExceptBo
 import education.mahmoud.quranyapp.feature.gotoscreen.GoToInput
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.ListenInput
-import education.mahmoud.quranyapp.feature.listen.ListenSessionRecord
 import education.mahmoud.quranyapp.feature.listen.ListenMode
 import education.mahmoud.quranyapp.feature.listen.ListenPhase
 import education.mahmoud.quranyapp.feature.listen.ListenViewModel
@@ -112,13 +112,15 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
         }
     }
 
-    if (viewModel.showMemorizationGuide) {
-        ListenMemorizationGuideDialog(
-            onDismiss = { viewModel.dismissMemorizationGuide(markSeen = true) },
-        )
-    }
+    ListenUiTheme {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            if (viewModel.showMemorizationGuide) {
+                ListenMemorizationGuideDialog(
+                    onDismiss = { viewModel.dismissMemorizationGuide(markSeen = true) },
+                )
+            }
 
-    Scaffold(
+            Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = SafeInsets.content,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -170,27 +172,37 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
                         suras = viewModel.suras,
                         form = viewModel.form,
                         errors = viewModel.validation().second,
-                        sessionLog = viewModel.sessionLog,
                         ayahCount = viewModel::ayahCount,
                         onFormChange = viewModel::updateForm,
                         onReciterClicked = viewModel::onReciterClicked,
-                        onApplySession = viewModel::applySession,
-                        onRemoveSession = viewModel::removeSession,
                         onOpenMemorizationGuide = viewModel::openMemorizationGuide,
-                        suraName = viewModel::suraName,
                         enabled = phase !is ListenPhase.Downloading,
                     )
                     Spacer(Modifier.height(20.dp))
                     if (phase !is ListenPhase.Downloading) {
-                        Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                        Button(
+                            onClick = onPlay,
+                            modifier = Modifier.fillMaxWidth().height(52.dp).testTag("listen_play_button"),
+                        ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
                             Text(stringResource(R.string.listen_play), modifier = Modifier.padding(start = 8.dp))
                         }
+                        Spacer(Modifier.height(16.dp))
+                        ListenSessionLogSection(
+                            sessions = viewModel.sessionLog,
+                            suraName = viewModel::suraName,
+                            enabled = true,
+                            onUse = viewModel::applySession,
+                            onDelete = viewModel::removeSession,
+                        )
                     }
+                    Spacer(Modifier.height(16.dp))
                     DownloadsSection(viewModel.downloads, enabled = phase !is ListenPhase.Downloading, onDelete = viewModel::deleteDownloads)
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
         }
     }
 }
@@ -201,13 +213,9 @@ internal fun ListenSelectionForm(
     suras: List<SuraItem>,
     form: ListenInput.Form,
     errors: ListenInput.Errors,
-    sessionLog: List<ListenSessionRecord>,
     ayahCount: (Int) -> Int,
-    suraName: (Int) -> String,
     onFormChange: (ListenInput.Form) -> Unit,
     onReciterClicked: (Reciter) -> Unit,
-    onApplySession: (ListenSessionRecord) -> Unit,
-    onRemoveSession: (String) -> Unit,
     onOpenMemorizationGuide: () -> Unit,
     enabled: Boolean,
 ) {
@@ -467,14 +475,6 @@ internal fun ListenSelectionForm(
         }
 
     }
-
-    ListenSessionLogSection(
-        sessions = sessionLog,
-        suraName = suraName,
-        enabled = enabled,
-        onUse = onApplySession,
-        onDelete = onRemoveSession,
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
