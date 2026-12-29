@@ -193,7 +193,7 @@ private fun DeleteDialog(target: DownloadDeletion, onDismiss: () -> Unit, onConf
                     if (target.sura.ayahs.size > 1) {
                         Text(ayahLabel(target.sura.ayahs), style = numberStyle())
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            val hint = "1–${target.sura.count}"
+                            val hint = "\u20661–${target.sura.count}\u2069"
                             NumberInput(
                                 from, { from = it }, stringResource(R.string.listen_from), hint,
                                 target.sura.invalid(from), true, Modifier.weight(1f),
