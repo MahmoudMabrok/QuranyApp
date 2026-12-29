@@ -5,34 +5,33 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
-import education.mahmoud.quranyapp.feature.home_Activity.compose.QuranyTheme
 import education.mahmoud.quranyapp.feature.listen.compose.ListenMemorizationGuideContent
 import education.mahmoud.quranyapp.feature.listen.compose.ListenPlayerCard
 import education.mahmoud.quranyapp.feature.listen.compose.ListenSelectionForm
 import education.mahmoud.quranyapp.feature.listen.compose.ListenSessionLogSection
+import education.mahmoud.quranyapp.feature.listen.compose.ListenUiTheme
 import education.mahmoud.quranyapp.feature.setting.compose.SettingsCard
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +48,11 @@ class ListenAppearanceShots {
 
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val suras = listOf(
+        SuraItem(1, 1, 7, "الفاتحة"),
+        SuraItem(2, 8, 286, "البقرة"),
+    )
 
     private val suraName: (Int) -> String = { i ->
         when (i) {
@@ -90,7 +94,7 @@ class ListenAppearanceShots {
     @Config(qualifiers = "ar-rEG-w411dp-h900dp-420dpi")
     @Test
     fun sessionLogEmptyArabic() {
-        showRtl {
+        showListenUi {
             ListenSessionLogSection(
                 sessions = emptyList(),
                 suraName = suraName,
@@ -105,7 +109,7 @@ class ListenAppearanceShots {
     @Config(qualifiers = "ar-rEG-w411dp-h1400dp-420dpi")
     @Test
     fun sessionLogBothKindsArabic() {
-        showRtl {
+        showListenUi {
             ListenSessionLogSection(
                 sessions = listOf(standardSession, memSession),
                 suraName = suraName,
@@ -117,13 +121,28 @@ class ListenAppearanceShots {
         save("listen-session-log-both-ar.png")
     }
 
+    @Config(qualifiers = "en-rUS-w411dp-h1400dp-420dpi")
+    @Test
+    fun sessionLogBothKindsEnglishDeviceLocale() {
+        showListenUi {
+            ListenSessionLogSection(
+                sessions = listOf(standardSession, memSession),
+                suraName = suraName,
+                enabled = true,
+                onUse = {},
+                onDelete = {},
+            )
+        }
+        save("listen-session-log-both-en-locale.png")
+    }
+
     @Config(qualifiers = "ar-rEG-w411dp-h700dp-420dpi")
     @Test
     fun memorizationSingleReciterArabic() {
-        showRtl {
+        showListenUi {
             Column(Modifier.padding(16.dp)) {
                 ListenSelectionForm(
-                    suras = listOf(SuraItem(1, 1, 7, "الفاتحة"), SuraItem(2, 8, 286, "البقرة")),
+                    suras = suras,
                     form = ListenInput.Form(
                         listenMode = ListenMode.MEMORIZATION,
                         selectedReciters = setOf(Reciter.ALAFASY),
@@ -132,19 +151,52 @@ class ListenAppearanceShots {
                         memRangeRepeat = "2",
                     ),
                     errors = ListenInput.Errors(),
-                    sessionLog = emptyList(),
                     ayahCount = { if (it == 1) 7 else 286 },
-                    suraName = suraName,
                     onFormChange = {},
                     onReciterClicked = {},
-                    onApplySession = {},
-                    onRemoveSession = {},
                     onOpenMemorizationGuide = {},
                     enabled = true,
                 )
             }
         }
         save("listen-mem-single-reciter-ar.png")
+    }
+
+    @Config(qualifiers = "en-rUS-w411dp-h2200dp-420dpi")
+    @Test
+    fun memorizationLayoutEnglishDeviceLocale() {
+        showListenUi {
+            listenSelectionScreenPreview(
+                form = ListenInput.Form(
+                    listenMode = ListenMode.MEMORIZATION,
+                    selectedReciters = setOf(Reciter.ALAFASY),
+                    memAyahRepeat = "5",
+                    memGroupRepeat = "2",
+                    memRangeRepeat = "2",
+                ),
+                sessions = listOf(memSession, standardSession),
+            )
+        }
+        save("listen-mem-layout-en-locale.png")
+    }
+
+    @Config(qualifiers = "en-rUS-w411dp-h2000dp-420dpi")
+    @Test
+    fun standardLayoutEnglishDeviceLocale() {
+        showListenUi {
+            listenSelectionScreenPreview(
+                form = ListenInput.Form(
+                    listenMode = ListenMode.STANDARD,
+                    selectedReciters = setOf(Reciter.ALAFASY, Reciter.HUSARY),
+                    repeatEach = "2",
+                    repeatAll = "1",
+                    sessionMode = SessionMode.CHUNK,
+                    chunkSize = "10",
+                ),
+                sessions = listOf(standardSession),
+            )
+        }
+        save("listen-standard-layout-en-locale.png")
     }
 
     @Config(qualifiers = "ar-rEG-w411dp-h1200dp-420dpi")
@@ -154,7 +206,7 @@ class ListenAppearanceShots {
         val dismiss = rule.activity.getString(R.string.listen_mem_guide_got_it)
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                QuranyTheme {
+                ListenUiTheme {
                     SettingsCard {
                         Column(Modifier.padding(16.dp)) {
                             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -173,10 +225,30 @@ class ListenAppearanceShots {
         save("listen-memorization-guide-ar.png")
     }
 
+    @Config(qualifiers = "en-rUS-w411dp-h1200dp-420dpi")
+    @Test
+    fun memorizationGuideEnglishDeviceLocale() {
+        val title = rule.activity.getString(R.string.listen_mem_guide_title)
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ListenUiTheme {
+                    SettingsCard {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(title, style = MaterialTheme.typography.titleLarge)
+                            ListenMemorizationGuideContent(Modifier.padding(top = 12.dp))
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        save("listen-memorization-guide-en-locale.png")
+    }
+
     @Config(qualifiers = "ar-rEG-w411dp-h1000dp-420dpi")
     @Test
     fun playerCardArabic() {
-        showRtl {
+        showListenUi {
             ListenPlayerCard(
                 phase = ListenPhase.Playing(
                     position = 0,
@@ -202,10 +274,45 @@ class ListenAppearanceShots {
         save("listen-player-card-ar.png")
     }
 
-    private fun showRtl(content: @Composable () -> Unit) {
+    @Composable
+    private fun listenSelectionScreenPreview(
+        form: ListenInput.Form,
+        sessions: List<ListenSessionRecord>,
+    ) {
+        Column(
+            Modifier
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            ListenSelectionForm(
+                suras = suras,
+                form = form,
+                errors = ListenInput.Errors(),
+                ayahCount = { if (it == 1) 7 else 286 },
+                onFormChange = {},
+                onReciterClicked = {},
+                onOpenMemorizationGuide = {},
+                enabled = true,
+            )
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("listen_play_button")) {
+                Text(stringResource(R.string.listen_play))
+            }
+            Spacer(Modifier.height(16.dp))
+            ListenSessionLogSection(
+                sessions = sessions,
+                suraName = suraName,
+                enabled = true,
+                onUse = {},
+                onDelete = {},
+            )
+        }
+    }
+
+    private fun showListenUi(content: @Composable () -> Unit) {
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                QuranyTheme { content() }
+                ListenUiTheme { content() }
             }
         }
         rule.waitForIdle()
