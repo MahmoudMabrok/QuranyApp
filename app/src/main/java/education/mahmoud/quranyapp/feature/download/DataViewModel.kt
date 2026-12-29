@@ -8,8 +8,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.QuranRepository
+import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.AudioStorage
-import education.mahmoud.quranyapp.feature.listen.Reciter
+import education.mahmoud.quranyapp.feature.listen.DownloadDeletion
 import education.mahmoud.quranyapp.feature.listen.ReciterDownloads
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,6 +29,8 @@ class DataViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         private set
     var tafseer by mutableStateOf<Int?>(null)
         private set
+    var suras by mutableStateOf<List<SuraItem>>(emptyList())
+        private set
     var downloads by mutableStateOf<List<ReciterDownloads>>(emptyList())
         private set
 
@@ -37,6 +40,7 @@ class DataViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     fun refresh() {
         viewModelScope.launch {
+            if (suras.isEmpty()) suras = withContext(Dispatchers.IO) { repository.suras }
             withContext(Dispatchers.IO) {
                 Triple(repository.totlaAyahs, repository.totalTafseerDownloaded, storage.usage())
             }.let { (a, t, d) ->
@@ -47,9 +51,9 @@ class DataViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         }
     }
 
-    fun deleteDownloads(target: Reciter?) {
+    fun deleteDownloads(target: DownloadDeletion) {
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { if (target == null) storage.deleteAll() else storage.delete(target) }
+            val ok = withContext(Dispatchers.IO) { storage.delete(target) }
             message = if (ok) R.string.downloads_deleted else R.string.error
             refresh()
         }

@@ -93,6 +93,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     private var controller: MediaController? = null
     private var workJob: Job? = null
     private var tickerJob: Job? = null
+    private var downloadsJob: Job? = null
 
     private var currentQueue: List<Pair<AyahItem, Reciter>> = emptyList()
 
@@ -111,6 +112,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
             pair?.let { (ayah, reciter) -> reciter.cacheFile(audioRoot, ayah.ayahIndex).delete() }
             message = R.string.error
             stop()
+            refreshDownloads()
         }
     }
 
@@ -220,6 +222,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
                 val ok = withContext(Dispatchers.IO) { downloader.download(reciter, ayah.ayahIndex) }
                 if (!ok) {
                     phase = ListenPhase.Idle
+                    refreshDownloads()
                     message = R.string.listen_download_error
                     return@launch
                 }
@@ -237,17 +240,16 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     }
 
     fun refreshDownloads() {
-        viewModelScope.launch {
+        downloadsJob?.cancel()
+        downloadsJob = viewModelScope.launch {
             downloads = withContext(Dispatchers.IO) { storage.usage() }
         }
     }
 
-    fun deleteDownloads(target: Reciter?) {
+    fun deleteDownloads(target: DownloadDeletion) {
         if ((controller?.mediaItemCount ?: 0) > 0) stop()
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                if (target == null) storage.deleteAll() else storage.delete(target)
-            }
+            val ok = withContext(Dispatchers.IO) { storage.delete(target) }
             message = if (ok) R.string.downloads_deleted else R.string.error
             refreshDownloads()
         }
@@ -272,7 +274,15 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     }
 
     fun stop() {
-        workJob?.cancel()
+        val work = workJob
+        work?.cancel()
+        if (phase is ListenPhase.Downloading) {
+            // A blocking download can finish writing its last file after cancellation.
+            viewModelScope.launch {
+                work?.join()
+                refreshDownloads()
+            }
+        }
         tickerJob?.cancel()
         controller?.let {
             it.stop()
