@@ -4,14 +4,17 @@ import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
 import education.mahmoud.quranyapp.feature.listen.Reciter
 
 /**
- * The ayahs currently queued in [QuranPlaybackService], kept process-wide so that the
- * Listen screen can show the playing ayah again after it was closed and reopened while
- * playback continued in the background.
+ * Same-process mirror of the service queue, including repeats and reciter switches.
+ * Survives closing the reader and reopening it from the media notification.
  */
-object PlaybackQueue {
+internal object PlaybackQueue {
     @Volatile
-    var ayahs: List<AyahItem> = emptyList()
+    var entries: List<Pair<AyahItem, Reciter>> = emptyList()
 
-    @Volatile
-    var reciter: Reciter = Reciter.ALAFASY
+    fun mediaId(index: Int, ayah: AyahItem, reciter: Reciter) =
+        "$index:${ayah.ayahIndex}:${reciter.id}"
+
+    // Ignore stale events from a previous playlist.
+    fun resolve(index: Int, id: String?): Pair<AyahItem, Reciter>? =
+        entries.getOrNull(index)?.takeIf { (ayah, reciter) -> mediaId(index, ayah, reciter) == id }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,10 +47,11 @@ fun MushafView(
     onAyahLongClick: ((Ayah) -> Unit)? = null,
     onTajweedClick: ((TajweedHit) -> Unit)? = null,
     onPageChanged: (Int) -> Unit = {},
+    pagerState: PagerState = rememberMushafPagerState(initialPage = startPage),
+    playingAyahId: Int? = null,
 ) {
     val effectiveColors = if (paperColor != null) colors.copy(paper = paperColor) else colors
     val decoration = remember(settings) { settings.toDecoration() }
-    val pagerState = rememberMushafPagerState(initialPage = startPage)
     val pageChanged = rememberUpdatedState(onPageChanged)
     var visiblePage by remember { mutableIntStateOf(startPage.coerceIn(1, MUSHAF_PAGE_COUNT)) }
     LaunchedEffect(pagerState) {
@@ -74,6 +76,7 @@ fun MushafView(
             pageTurn = settings.pageTurn.toLibraryPageTurn(),
             spread = if (settings.spread == MushafSpreadMode.AUTO) MushafSpread.Auto else MushafSpread.Single,
             highlightedAyahs = highlightedAyahs,
+            playingAyahIds = playingAyahId?.let { setOf(it) }.orEmpty(),
             onAyahLongClick = onAyahLongClick,
             onTajweedClick = if (settings.tajweed) onTajweedClick else null,
             pagePadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp),

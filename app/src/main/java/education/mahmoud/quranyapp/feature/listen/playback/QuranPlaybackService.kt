@@ -55,6 +55,7 @@ class QuranPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        PlaybackQueue.entries = emptyList()
         session?.run {
             player.release()
             release()

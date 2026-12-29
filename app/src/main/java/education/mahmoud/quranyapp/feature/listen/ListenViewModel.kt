@@ -25,7 +25,6 @@ import education.mahmoud.quranyapp.feature.listen.playback.PlaybackQueue
 import education.mahmoud.quranyapp.feature.listen.playback.QuranPlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,8 +44,6 @@ sealed class ListenPhase {
         val suraName: String,
         val currentReciter: Reciter,
         val isPlaying: Boolean,
-        val progressMs: Int,
-        val durationMs: Int,
     ) : ListenPhase()
 }
 
@@ -92,10 +89,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
     ).buildAsync()
     private var controller: MediaController? = null
     private var workJob: Job? = null
-    private var tickerJob: Job? = null
     private var downloadsJob: Job? = null
-
-    private var currentQueue: List<Pair<AyahItem, Reciter>> = emptyList()
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -107,8 +101,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            val index = controller?.currentMediaItemIndex ?: -1
-            val pair = currentQueue.getOrNull(index)
+            val pair = controller?.let { PlaybackQueue.resolve(it.currentMediaItemIndex, it.currentMediaItem?.mediaId) }
             pair?.let { (ayah, reciter) -> reciter.cacheFile(audioRoot, ayah.ayahIndex).delete() }
             message = R.string.error
             stop()
@@ -125,11 +118,9 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         refreshDownloads()
         controllerFuture.addListener(
             {
-                controller = runCatching { controllerFuture.get() }.getOrNull()?.also {
-                    it.addListener(playerListener)
-                    if (it.mediaItemCount > 0) startTicker()
-                    publishPlaying()
-                }
+                controller = runCatching { controllerFuture.get() }.getOrNull()
+                controller?.addListener(playerListener)
+                if (controller?.playbackState == Player.STATE_ENDED) finishPlayback() else publishPlaying()
             },
             ContextCompat.getMainExecutor(app),
         )
@@ -228,7 +219,6 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
                 }
                 phase = ListenPhase.Downloading(index + 1, missing.size)
             }
-            phase = ListenPhase.Idle
             refreshDownloads()
 
             val finalQueue = ListenInput.buildPlaybackQueue(ayahs, range)
@@ -283,27 +273,27 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
                 refreshDownloads()
             }
         }
-        tickerJob?.cancel()
         controller?.let {
             it.stop()
             it.clearMediaItems()
         }
-        currentQueue = emptyList()
+        PlaybackQueue.entries = emptyList()
         phase = ListenPhase.Idle
     }
 
     private fun play(queue: List<Pair<AyahItem, Reciter>>) {
         val c = controller
+        phase = ListenPhase.Idle
         if (c == null || queue.isEmpty()) {
             if (queue.isEmpty()) finishPlayback() else message = R.string.error
             return
         }
-        currentQueue = queue
+        PlaybackQueue.entries = queue
         val items = queue.mapIndexed { index, (ayah, reciter) ->
             val suraName = suraName(ayah)
             val artist = getApplication<Application>().getString(reciter.nameRes)
             MediaItem.Builder()
-                .setMediaId("$index:${ayah.ayahIndex}:${reciter.id}")
+                .setMediaId(PlaybackQueue.mediaId(index, ayah, reciter))
                 .setUri(Uri.fromFile(reciter.cacheFile(audioRoot, ayah.ayahIndex)))
                 .setMediaMetadata(
                     MediaMetadata.Builder()
@@ -317,7 +307,7 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
         c.setMediaItems(items, 0, 0L)
         c.prepare()
         c.play()
-        startTicker()
+        publishPlaying()
     }
 
     private fun suraName(ayah: AyahItem): String =
@@ -330,11 +320,14 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
 
     private fun publishPlaying() {
         val c = controller ?: return
-        if (c.mediaItemCount == 0) return
-        val index = c.currentMediaItemIndex
-        val pair = currentQueue.getOrNull(index) ?: return
-        val (ayah, reciter) = pair
         if (phase is ListenPhase.Downloading) return
+        val index = c.currentMediaItemIndex
+        val pair = PlaybackQueue.resolve(index, c.currentMediaItem?.mediaId)
+        if (pair == null) {
+            if (phase is ListenPhase.Playing) phase = ListenPhase.Idle
+            return
+        }
+        val (ayah, reciter) = pair
         phase = ListenPhase.Playing(
             position = index,
             total = c.mediaItemCount,
@@ -342,29 +335,12 @@ class ListenViewModel(app: Application) : AndroidViewModel(app), KoinComponent {
             suraName = suraName(ayah),
             currentReciter = reciter,
             isPlaying = c.playWhenReady,
-            progressMs = c.currentPosition.toInt(),
-            durationMs = c.duration.takeIf { it > 0 }?.toInt() ?: 0,
         )
-    }
-
-    private fun startTicker() {
-        tickerJob?.cancel()
-        tickerJob = viewModelScope.launch {
-            while (isActive) {
-                publishPlaying()
-                delay(TICK_MS)
-            }
-        }
     }
 
     override fun onCleared() {
         super.onCleared()
-        tickerJob?.cancel()
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture)
-    }
-
-    companion object {
-        private const val TICK_MS = 250L
     }
 }
