@@ -28,7 +28,11 @@ import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
 import education.mahmoud.quranyapp.datalayer.local.room.SuraItem
 import education.mahmoud.quranyapp.feature.listen.compose.ListenMemorizationGuideContent
-import education.mahmoud.quranyapp.feature.listen.compose.ListenPlayerCard
+import education.mahmoud.quranyapp.feature.listen.compose.ListenMushaf
+import education.mahmoud.quranyapp.feature.showSuraAyas.mushaftext.MushafView
+import education.mahmoud.quranyapp.feature.home_Activity.compose.QuranyTheme
+import io.github.sherifshabans.mushaf.MushafColors
+import io.github.sherifshabans.mushaf.Quran
 import education.mahmoud.quranyapp.feature.listen.compose.ListenSelectionForm
 import education.mahmoud.quranyapp.feature.listen.compose.ListenSessionLogSection
 import education.mahmoud.quranyapp.feature.listen.compose.ListenUiTheme
@@ -245,33 +249,31 @@ class ListenAppearanceShots {
         save("listen-memorization-guide-en-locale.png")
     }
 
-    @Config(qualifiers = "ar-rEG-w411dp-h1000dp-420dpi")
+    @Config(qualifiers = "ar-rEG-w360dp-h800dp-320dpi")
     @Test
-    fun playerCardArabic() {
+    fun mushafPlaybackArabic() {
+        Quran.ayahs(rule.activity)
+        val playing = ListenPhase.Playing(
+            position = 2,
+            total = 76,
+            ayah = AyahItem(ayahIndex = 1903, surahIndex = 16, pageNum = 267, ayahInSurahIndex = 2, text = ""),
+            suraName = "سورة النحل",
+            currentReciter = Reciter.SUDAIS,
+            isPlaying = true,
+        )
         showListenUi {
-            ListenPlayerCard(
-                phase = ListenPhase.Playing(
-                    position = 0,
-                    total = 10,
-                    ayah = AyahItem(
-                        ayahIndex = 1,
-                        surahIndex = 1,
-                        ayahInSurahIndex = 1,
-                        text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-                    ),
-                    suraName = "الفاتحة",
-                    currentReciter = Reciter.ALAFASY,
-                    isPlaying = true,
-                    progressMs = 0,
-                    durationMs = 5000,
-                ),
-                onPrevious = {},
-                onTogglePlayPause = {},
-                onNext = {},
-                onStop = {},
-            )
+            QuranyTheme {
+                ListenMushaf(playing, MushafColors.Light.paper, {}, {}, {}, {}) { modifier, pager, ayah ->
+                    MushafView(
+                        startPage = ayah.pageNum,
+                        modifier = modifier,
+                        pagerState = pager,
+                        playingAyahId = ayah.ayahIndex,
+                    )
+                }
+            }
         }
-        save("listen-player-card-ar.png")
+        save("listen-mushaf-ar.png")
     }
 
     @Composable

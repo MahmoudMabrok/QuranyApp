@@ -7,32 +7,17 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import education.mahmoud.quranyapp.R
 import education.mahmoud.quranyapp.datalayer.local.room.AyahItem
-import education.mahmoud.quranyapp.feature.ayah_actions.AyahActionsSheet
-import education.mahmoud.quranyapp.feature.ayah_actions.TafseerSheet
 import education.mahmoud.quranyapp.feature.listening_activity.AyahsListen
 import education.mahmoud.quranyapp.feature.listening_activity.ListenServie
 import education.mahmoud.quranyapp.feature.showSuraAyas.AyahsViewModel
 import education.mahmoud.quranyapp.utils.Constants
-import io.github.sherifshabans.mushaf.Ayah
-import io.github.sherifshabans.mushaf.MushafColors
-import io.github.sherifshabans.mushaf.TajweedHit
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 /**
@@ -48,15 +33,24 @@ class MushafTextActivity : AppCompatActivity() {
     private var currentPage = 1
     private var toast: Toast? = null
     private var listenIntent: Intent? = null
-    private var highlights by mutableStateOf<Set<Int>>(emptySet())
     private val readLog by lazy { ReadLogRecorder(model) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         currentPage = resolveStartPage()
-        highlights = model.highlightedAyahs
-        val night = model.nightModeState
-        setContent { Reader(night) }
+        val reader = MushafReader(this, model, ::playAyah)
+        setContent {
+            val startPage = remember { currentPage }
+            reader.Content(
+                startPage = startPage,
+                modifier = Modifier.fillMaxSize().background(reader.colors.paper)
+                    .statusBarsPadding().navigationBarsPadding(),
+                onPageChanged = { page ->
+                    currentPage = page
+                    readLog.onPageShown(page)
+                },
+            )
+        }
     }
 
     /** Same entry extras as the old ShowAyahsActivity: surah, page, juz, last-read, go-to ayah. */
@@ -79,81 +73,6 @@ class MushafTextActivity : AppCompatActivity() {
             else -> 1
         }
         return page.coerceIn(1, LAST_PAGE)
-    }
-
-    @Composable
-    private fun Reader(night: Boolean) {
-        val colors = if (night) MushafColors.Dark else MushafColors.Light
-        val startPage = remember { currentPage }
-        val readerSettings = remember { model.mushafReaderSettings }
-        val highlightColor = if (night) Color(0x66B8860B) else Color(0x66FFC107)
-        var tajweedHit by remember { mutableStateOf<TajweedHit?>(null) }
-        Box(
-            Modifier.fillMaxSize().background(colors.paper).statusBarsPadding().navigationBarsPadding(),
-        ) {
-            MushafView(
-                startPage = startPage,
-                modifier = Modifier.fillMaxSize(),
-                colors = colors,
-                paperColor = colors.paper,
-                settings = readerSettings,
-                highlightedAyahs = highlights.associateWith { highlightColor },
-                onAyahLongClick = ::onAyahLongPressed,
-                onTajweedClick = { tajweedHit = it },
-                onPageChanged = { page ->
-                    currentPage = page
-                    readLog.onPageShown(page)
-                },
-            )
-        }
-        tajweedHit?.let { hit -> TajweedRuleDialog(hit) { tajweedHit = null } }
-    }
-
-    @Composable
-    private fun TajweedRuleDialog(hit: TajweedHit, onDismiss: () -> Unit) {
-        val details = listOf(hit.rule.definition, hit.rule.amount, hit.rule.evidence)
-            .filter { it.isNotBlank() }
-            .joinToString("\n")
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(hit.rule.label) },
-            text = {
-                Text(stringResource(R.string.mushaf_tajweed_word, hit.word) + "\n" + details)
-            },
-            confirmButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.mushaf_tajweed_ok))
-                }
-            },
-        )
-    }
-
-    private fun onAyahLongPressed(ayah: Ayah) {
-        val item = model.getAyah(ayah.id) ?: run {
-            showMessage(getString(R.string.mushaf_text_ayah_not_loaded))
-            return
-        }
-        AyahActionsSheet.show(
-            this,
-            item,
-            highlighted = item.ayahIndex in highlights,
-            night = model.nightModeState,
-            listener = object : AyahActionsSheet.Listener {
-                override fun onShowTafseer(ayah: AyahItem) {
-                    TafseerSheet.show(this@MushafTextActivity, ayah, model.nightModeState)
-                }
-
-                override fun onToggleHighlight(ayah: AyahItem, highlight: Boolean) {
-                    model.setAyahHighlighted(ayah.ayahIndex, highlight)
-                    highlights = model.highlightedAyahs
-                    showMessage(getString(if (highlight) R.string.ayah_highlighted else R.string.ayah_highlight_removed))
-                }
-
-                override fun onPlay(ayah: AyahItem) {
-                    playAyah(ayah)
-                }
-            },
-        )
     }
 
     private fun playAyah(ayah: AyahItem) {

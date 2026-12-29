@@ -102,8 +102,8 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
     }
     LaunchedEffect(message) {
         if (message != null) {
-            viewModel.consumeMessage()
             snackbar.showSnackbar(context.getString(message))
+            viewModel.consumeMessage()
         }
     }
 
@@ -150,56 +150,46 @@ fun ListenScreen(viewModel: ListenViewModel, onBack: () -> Unit) {
                 .padding(bottom = padding.calculateBottomPadding())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            when (val phase = viewModel.phase) {
-                is ListenPhase.Playing -> ListenPlayerCard(
-                    phase = phase,
-                    onPrevious = viewModel::previous,
-                    onTogglePlayPause = viewModel::togglePlayPause,
-                    onNext = viewModel::next,
-                    onStop = viewModel::stop,
-                )
-                else -> {
-                    if (phase is ListenPhase.Downloading) {
-                        Spacer(Modifier.height(12.dp))
-                        DownloadCard(phase, onCancel = viewModel::stop)
-                    }
-                    ListenSelectionForm(
-                        suras = viewModel.suras,
-                        form = viewModel.form,
-                        errors = viewModel.validation().second,
-                        ayahCount = viewModel::ayahCount,
-                        onFormChange = viewModel::updateForm,
-                        onReciterClicked = viewModel::onReciterClicked,
-                        onOpenMemorizationGuide = viewModel::openMemorizationGuide,
-                        enabled = phase !is ListenPhase.Downloading,
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    if (phase !is ListenPhase.Downloading) {
-                        Button(
-                            onClick = onPlay,
-                            modifier = Modifier.fillMaxWidth().height(52.dp).testTag("listen_play_button"),
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                            Text(stringResource(R.string.listen_play), modifier = Modifier.padding(start = 8.dp))
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        ListenSessionLogSection(
-                            sessions = viewModel.sessionLog,
-                            suraName = viewModel::suraName,
-                            enabled = true,
-                            onUse = viewModel::applySession,
-                            onDelete = viewModel::removeSession,
-                        )
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    DownloadsSection(
-                        downloads = viewModel.downloads,
-                        suras = viewModel.suras,
-                        enabled = phase !is ListenPhase.Downloading,
-                        onDelete = viewModel::deleteDownloads,
-                    )
-                }
+            val phase = viewModel.phase
+            if (phase is ListenPhase.Downloading) {
+                Spacer(Modifier.height(12.dp))
+                DownloadCard(phase, onCancel = viewModel::stop)
             }
+            ListenSelectionForm(
+                suras = viewModel.suras,
+                form = viewModel.form,
+                errors = viewModel.validation().second,
+                ayahCount = viewModel::ayahCount,
+                onFormChange = viewModel::updateForm,
+                onReciterClicked = viewModel::onReciterClicked,
+                onOpenMemorizationGuide = viewModel::openMemorizationGuide,
+                enabled = phase !is ListenPhase.Downloading,
+            )
+            Spacer(Modifier.height(20.dp))
+            if (phase !is ListenPhase.Downloading) {
+                Button(
+                    onClick = onPlay,
+                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("listen_play_button"),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Text(stringResource(R.string.listen_play), modifier = Modifier.padding(start = 8.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+                ListenSessionLogSection(
+                    sessions = viewModel.sessionLog,
+                    suraName = viewModel::suraName,
+                    enabled = true,
+                    onUse = viewModel::applySession,
+                    onDelete = viewModel::removeSession,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            DownloadsSection(
+                downloads = viewModel.downloads,
+                suras = viewModel.suras,
+                enabled = phase !is ListenPhase.Downloading,
+                onDelete = viewModel::deleteDownloads,
+            )
             Spacer(Modifier.height(24.dp))
         }
     }

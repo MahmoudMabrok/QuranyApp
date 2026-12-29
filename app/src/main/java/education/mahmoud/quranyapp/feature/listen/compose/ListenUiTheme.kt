@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.FontFamily
 
 /**
  * Listen UI uses the system default font. [education.mahmoud.quranyapp.feature.home_Activity.compose.QuranyTheme]
- * applies the Quran typeface to body/title styles for reading screens; only ayah text on the player uses it.
+ * applies the Quran typeface to body/title styles for reading screens; the mushaf renders its own font.
  */
 private val ListenUiTypography: Typography
     @Composable get() {

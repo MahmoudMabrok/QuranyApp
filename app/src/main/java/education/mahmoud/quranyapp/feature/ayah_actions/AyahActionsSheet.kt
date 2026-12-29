@@ -25,7 +25,14 @@ object AyahActionsSheet {
         fun onPlay(ayah: AyahItem)
     }
 
-    fun show(activity: Activity, ayah: AyahItem, highlighted: Boolean, night: Boolean, listener: Listener) {
+    fun show(
+        activity: Activity,
+        ayah: AyahItem,
+        highlighted: Boolean,
+        night: Boolean,
+        listener: Listener,
+        allowPlayback: Boolean = true,
+    ) {
         val palette = AyahSheetPalette(night)
         val view = LayoutInflater.from(activity).inflate(R.layout.sheet_ayah_actions, null)
         val dialog = BottomSheetDialog(activity)
@@ -76,7 +83,7 @@ object AyahActionsSheet {
         }
         add(R.drawable.ic_sheet_copy, R.string.ayah_action_copy) { AyahShare.copy(activity, ayah, false) }
         add(R.drawable.ic_sheet_share, R.string.ayah_action_share) { AyahShare.share(activity, ayah, false) }
-        if (ayah.audioPath != null) {
+        if (allowPlayback && ayah.audioPath != null) {
             add(R.drawable.ic_sheet_play, R.string.ayah_action_play) { listener.onPlay(ayah) }
         }
 

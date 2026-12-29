@@ -295,6 +295,8 @@
     <string name="listen_ayah_n">الآية %1$d</string>
     <string name="listen_position">%1$d من %2$d</string>
     <string name="listen_play">تشغيل</string>
+    <string name="listen_follow_ayah">العودة إلى الآية الحالية</string>
+    <string name="listen_playing_ayah">%1$s · آية %2$d</string>
     <string name="listen_pause">إيقاف مؤقت</string>
     <string name="listen_stop">إيقاف</string>
     <string name="listen_next">الآية التالية</string>
@@ -327,7 +329,7 @@
     <string name="listen_pick_reciters">اختر القراء</string>
     <string name="listen_min_reciter">يجب اختيار قارئ واحد على الأقل</string>
     <string name="listen_mem_guide_title">كيف يعمل وضع الحفظ؟</string>
-    <string name="listen_mem_guide_intro">يُشغِّل التطبيق الآيات بهذا الترتيب لتسهيل الحفظ. اختر النطاق وعددات التكرار ثم اضغط تشغيل.</string>
+    <string name="listen_mem_guide_intro">يُشغِّل التطبيق الآيات بهذا الترتيب لتسهيل الحفظ. اختر النطاق وعدد مرات التكرار ثم اضغط تشغيل. سيفتح المصحف ويظلّل الآية الحالية ويتابع التكرار والربط تلقائيًا.</string>
     <string name="listen_mem_guide_playback_title">ترتيب التشغيل</string>
     <string name="listen_mem_guide_playback_body">لكل آية في النطاق: تُكرَّر الآية وحدها بعدد «تكرار الآية». من الآية الثانية فصاعداً: يُشغَّل ما من أول النطاق إلى الآية الحالية بعدد «تكرار الربط». بعد إنهاء كل الآيات، يُعاد التسلسل كاملاً بعدد «تكرار المقطع كامل».</string>
     <string name="listen_mem_guide_mode_title">وضع الاستماع</string>
