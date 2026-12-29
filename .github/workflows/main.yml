@@ -15,7 +15,7 @@ jobs:
 
   deploy-android:
     name: Deploy 4.4.1 to internal testing
-    if: github.event.created && github.run_attempt == 1
+    if: github.event.before == 'e0ccb54d155804a852dc212a3c42fe31a485a34b' && github.run_attempt == 1
     timeout-minutes: 30
     runs-on: ubuntu-latest
     outputs:
@@ -36,7 +36,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: false
+          cache-read-only: true
 
       - name: Install Python deps for Play version lookup
         run: pip install --quiet google-auth google-api-python-client
@@ -47,10 +47,33 @@ jobs:
           PACKAGE_NAME: education.mahmoud.quranyapp
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          set -euo pipefail
-          LATEST=$(python .github/scripts/get-play-latest-version-code.py)
-          echo "latest play versionCode: $LATEST"
-          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          python3 - <<'PYTHON'
+          import json, os
+          from google.oauth2 import service_account
+          from googleapiclient.discovery import build
+          credentials = service_account.Credentials.from_service_account_info(
+              json.loads(os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"]),
+              scopes=["https://www.googleapis.com/auth/androidpublisher"],
+          )
+          edits = build("androidpublisher", "v3", credentials=credentials, cache_discovery=False).edits()
+          package = os.environ["PACKAGE_NAME"]
+          edit = edits.insert(packageName=package, body={}).execute()["id"]
+          try:
+              params = dict(packageName=package, editId=edit)
+              tracks = edits.tracks().list(**params).execute().get("tracks", [])
+              published = [int(c) for t in tracks for r in t.get("releases", []) for c in r.get("versionCodes", [])]
+              bundles = edits.bundles().list(**params).execute().get("bundles", [])
+              apks = edits.apks().list(**params).execute().get("apks", [])
+              artifacts = [int(a["versionCode"]) for a in bundles + apks]
+              print("Highest active versionCode:", max(published, default=0))
+              print("Highest uploaded versionCode:", max(artifacts, default=0))
+              # Play explicitly rejected 80 as previously used.
+              latest = max([80] + published + artifacts)
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  print(f"latest={latest}", file=out)
+          finally:
+              edits.delete(packageName=package, editId=edit).execute()
+          PYTHON
 
       - name: Set Play versionName and versionCode
         id: set_version
@@ -158,7 +181,7 @@ jobs:
           edit = edits.insert(packageName=package, body={}).execute()["id"]
           try:
               track = edits.tracks().get(packageName=package, editId=edit, track="internal").execute()
-              if not any(r.get("status") == "completed" and code in r.get("versionCodes", [])
+              if not any(r.get("status") == "completed" and code in map(str, r.get("versionCodes", []))
                          for r in track.get("releases", [])):
                   raise SystemExit("Expected version is not active on internal")
               print(f"Verified internal 4.4.1 versionCode {code} completed")
